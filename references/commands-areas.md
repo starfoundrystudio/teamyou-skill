@@ -21,7 +21,8 @@ adding it to an area; the topic's name stays plain.
   shape.
 - **File specific, read broad.** File each item into the most specific area that fits;
   read with `--depth full` when you want everything the nested sub-areas contribute.
-- A member can sit in more than one area when it genuinely belongs to both.
+- A topic can sit in more than one area when it genuinely belongs to both. A task sits in
+  at most one, and a task in a project takes the project's area (see below).
 - Every member and sub-area a read returns carries `display`, its human name; read that
   rather than reaching into `target`. A dangling member resolves as
   `{ resolved: false, reason: "missing" }`.
@@ -53,15 +54,20 @@ teamyou.sh ty areas list | jq -r '.areas[] | "\(.id)\t\(.name)"'
 # File a topic
 teamyou.sh ty areas refs-add AREA_ID --target-type topic --target-id TOPIC_ID
 
-# A project, a task, a document, a titled url
+# A project, a document, a titled url
 teamyou.sh ty areas refs-add AREA_ID --target-type project --target-id PROJECT_ID
-teamyou.sh ty areas refs-add AREA_ID --target-type task --target-id TASK_ID
 teamyou.sh ty areas refs-add AREA_ID --target-type doc --target-id DOC_ID
 teamyou.sh ty areas refs-add AREA_ID --target-type url --url https://example.com/handbook --title "Handbook"
 
 # Place it, instead of appending
 teamyou.sh ty areas refs-add AREA_ID --target-type topic --target-id TOPIC_ID --before REF_ID
 ```
+
+**File a task with `ty tasks create --area` or `ty tasks update --area`**, not here. A task
+sits in one area, so `refs-add` with a task refuses a task already in another area (409
+`task_area_conflict`, naming that area) and a task in a project, which takes the
+project's area (400 `task_in_project`, naming the project). `ty tasks update TASK_ID --area
+AREA_ID` moves a task from one area to another in one step.
 
 Re-adding an existing target returns 409. `--title` is stored on the reference; a `url`
 reference displays under it (or the raw url without one).

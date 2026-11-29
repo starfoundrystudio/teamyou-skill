@@ -81,9 +81,9 @@ RETIRED_IS_RESULT=false
 # send a raw token. SKILL_VERSION_GUID is the un-fakeable per-version anchor
 # (TYDEV-984); it is also omitted when empty (a build that did not mint one).
 SKILL_CLIENT="ty-skill"
-SKILL_VERSION="4.2.0"
+SKILL_VERSION="4.3.0"
 SKILL_VARIANT="public"
-SKILL_VERSION_GUID="vg_fZllrMavSWTi"
+SKILL_VERSION_GUID="vg_KNkZBENsxGeG"
 
 # Where each agent's key file lives: one file per agent, named by its slug, so
 # two agents on one machine never read each other's key. A preview build
@@ -690,6 +690,20 @@ api_request() {
   echo "$body"
 }
 
+# Run an API call (api_request or api_write and its arguments) and keep what it
+# printed in TY_CAPTURED, for a command that reads the body before printing it.
+# On failure, print what reached stdout first (a nudge or a retired notice puts
+# its facts there) and exit with the call's own code, as an uncaptured call would.
+TY_CAPTURED=""
+api_capture() {
+  local rc=0
+  TY_CAPTURED=$("$@") || rc=$?
+  if (( rc != 0 )); then
+    if [[ -n "$TY_CAPTURED" ]]; then printf '%s\n' "$TY_CAPTURED"; fi
+    exit "$rc"
+  fi
+}
+
 # ============================================================================
 # ty graph — Topics, Details, Edges, Search
 # ============================================================================
@@ -1026,27 +1040,106 @@ dispatch_ty_graph() {
 # ty tasks — Task management
 # ============================================================================
 
+# Printed when a list sent a filter a server before 2.67.0 does not know. Such a
+# server drops unknown query parameters without a word, and its body has no
+# `hasMore`, which is how this helper tells.
+TASKS_LIST_OLD_SERVER_NOTICE="this TeamYou server ignored the new list filters; results are unfiltered"
+
+# True when a list body says it came from a server that pages (has `hasMore`).
+tasks_list_body_pages() {
+  printf '%s' "$1" | jq -e 'type == "object" and has("hasMore")' >/dev/null 2>&1
+}
+
 tasks_list() {
-  local params=""
+  local params="" cursor="" all=false new_filter=false
 
   while [[ $# -gt 0 ]]; do
     case $1 in
       --status) require_flag_arg "--status" $#; params="${params}&status=$2"; shift 2 ;;
-      --archived) params="${params}&archived=true"; shift ;;
+      --archived)
+        # The value is optional: a bare --archived still means true, as it
+        # always has. Only a following true or false is taken as its value, so
+        # the next flag is never swallowed.
+        if [[ $# -ge 2 && ( "${2:-}" == "true" || "${2:-}" == "false" ) ]]; then
+          params="${params}&archived=${2:-}"
+          shift
+        else
+          params="${params}&archived=true"
+        fi
+        shift
+        ;;
       --priority) require_flag_arg "--priority" $#; params="${params}&priority=$2"; shift 2 ;;
       --assignee) require_flag_arg "--assignee" $#; params="${params}&assignee=$(url_encode "$2")"; shift 2 ;;
       --order-by) require_flag_arg "--order-by" $#; params="${params}&orderBy=$2"; shift 2 ;;
+      --order-direction) require_flag_arg "--order-direction" $#; params="${params}&orderDirection=$2"; shift 2 ;;
       --limit) require_flag_arg "--limit" $#; params="${params}&limit=$2"; shift 2 ;;
+      --project-id) require_flag_arg "--project-id" $#; params="${params}&projectId=$(url_encode "$2")"; new_filter=true; shift 2 ;;
+      --area) require_flag_arg "--area" $#; params="${params}&areaId=$(url_encode "$2")"; new_filter=true; shift 2 ;;
+      --unfiled) params="${params}&unfiled=true"; new_filter=true; shift ;;
+      # An offset such as +02:00 must be encoded, or the + arrives as a space.
+      --due-before) require_flag_arg "--due-before" $#; params="${params}&dueBefore=$(url_encode "$2")"; new_filter=true; shift 2 ;;
+      --due-after) require_flag_arg "--due-after" $#; params="${params}&dueAfter=$(url_encode "$2")"; new_filter=true; shift 2 ;;
+      --overdue) params="${params}&overdue=true"; new_filter=true; shift ;;
+      --cursor) require_flag_arg "--cursor" $#; cursor=$2; new_filter=true; shift 2 ;;
+      --all) all=true; new_filter=true; shift ;;
       *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
   done
 
-  params="${params#&}"
-  if [[ -n "$params" ]]; then
-    params="?$params"
+  if [[ "$all" == true && -n "$cursor" ]]; then
+    echo "Error: --all cannot be combined with --cursor: --all starts at the first page and follows every cursor itself" >&2
+    echo "Run 'teamyou.sh $TY_HELP_CONTEXT -h' for usage" >&2
+    exit 1
   fi
 
-  api_request GET "/tasks$params"
+  local query body
+  if [[ "$all" != true ]]; then
+    query="$params"
+    [[ -n "$cursor" ]] && query="${query}&cursor=$(url_encode "$cursor")"
+    query="${query#&}"
+    api_capture api_request GET "/tasks${query:+?$query}"; body=$TY_CAPTURED
+    printf '%s\n' "$body"
+    if [[ "$new_filter" == true ]] && ! tasks_list_body_pages "$body"; then
+      printf '[TeamYou] %s\n' "$TASKS_LIST_OLD_SERVER_NOTICE" >&2
+    fi
+    return 0
+  fi
+
+  # --all: follow the cursor until hasMore is false, then print ONE body with
+  # every task, so stdout stays a single JSON document. --limit is the page
+  # size. The pages are joined on stdin, never in argv: a long list would pass
+  # the argv limit, and on Windows argv re-encodes non-ASCII text (TYDEV-1017).
+  local pages="" page_cursor="" next_cursor more
+  while true; do
+    query="$params"
+    [[ -n "$page_cursor" ]] && query="${query}&cursor=$(url_encode "$page_cursor")"
+    query="${query#&}"
+    api_capture api_request GET "/tasks${query:+?$query}"; body=$TY_CAPTURED
+    if ! tasks_list_body_pages "$body"; then
+      if [[ -z "$pages" ]]; then
+        # A server that does not page: its first page is all it will give.
+        printf '%s\n' "$body"
+        printf '[TeamYou] %s, and --all stopped after the first page\n' "$TASKS_LIST_OLD_SERVER_NOTICE" >&2
+        return 0
+      fi
+      echo "Error: a later page of the task list had no hasMore; the list was not printed" >&2
+      exit 1
+    fi
+    pages="${pages}${body}"$'\n'
+    more=$(printf '%s' "$body" | jq -r '.hasMore == true')
+    [[ "$more" == true ]] || break
+    next_cursor=$(printf '%s' "$body" | jq -r '.cursor // empty')
+    if [[ -z "$next_cursor" || "$next_cursor" == "$page_cursor" ]]; then
+      echo "Error: the server said more tasks follow but gave no new cursor; the list was not printed" >&2
+      exit 1
+    fi
+    page_cursor=$next_cursor
+  done
+
+  printf '%s' "$pages" | jq -s '
+    { tasks: (map(.tasks // []) | add // []) }
+    + (if (.[0].links != null) then { links: .[0].links } else {} end)
+    + { hasMore: false, cursor: null }'
 }
 
 # Topics hold knowledge, not tasks (PROJ-49, API 2.60.0): a task can no longer
@@ -1057,12 +1150,30 @@ topic_link_retired() {
   exit 1
 }
 
+# One area per task, and a task in a project takes the project's area, so the
+# server refuses an area beside a project (API 2.67.0). Say so before sending.
+tasks_area_project_guard() {
+  if [[ -n "$1" && -n "$2" ]]; then
+    echo "Error: --area cannot be combined with --project-id: a task in a project takes the project's area" >&2
+    exit 1
+  fi
+}
+
+# A server before 2.67.0 drops an unknown areaId without a word; its task body
+# has no `area` key, which is how this helper tells. $2 is the areas command
+# that does the same job there (refs-add or refs-remove).
+tasks_area_old_server_check() {
+  if ! printf '%s' "$1" | jq -e '(.task | type) == "object" and (.task | has("area"))' >/dev/null 2>&1; then
+    printf '[TeamYou] this TeamYou server is too old to file tasks in areas; use ty areas %s\n' "$2" >&2
+  fi
+}
+
 tasks_create() {
   local title=$1
   shift || true
   require_value "title" "$title"
 
-  local description="" status="" priority="" due_date="" project_id="" after="" before="" assignee=""
+  local description="" status="" priority="" due_date="" project_id="" after="" before="" assignee="" area_id=""
 
   while [[ $# -gt 0 ]]; do
     case $1 in
@@ -1080,11 +1191,14 @@ tasks_create() {
         project_id=$2
         shift 2
         ;;
+      --area) require_flag_arg "--area" $#; area_id=$2; shift 2 ;;
       --after) require_flag_arg "--after" $#; after=$2; shift 2 ;;
       --before) require_flag_arg "--before" $#; before=$2; shift 2 ;;
       *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
   done
+
+  tasks_area_project_guard "$area_id" "$project_id"
 
   local data
   data=$(jq -n \
@@ -1097,12 +1211,14 @@ tasks_create() {
     --arg after "$after" \
     --arg before "$before" \
     --arg assignee "$assignee" \
+    --arg area "$area_id" \
     '{title: $title}
     | if $desc != "" then . + {description: $desc} else . end
     | if $status != "" then . + {status: $status} else . end
     | if $priority != "" then . + {priority: $priority} else . end
     | if $due != "" then . + {dueDate: $due} else . end
     | if $project != "" then . + {projectId: $project} else . end
+    | if $area != "" then . + {areaId: $area} else . end
     | if $assignee != "" then . + {assigneeAgentId: $assignee} else . end
     | if ($after != "" or $before != "") then . + {position: (
         {}
@@ -1110,7 +1226,11 @@ tasks_create() {
         | if $before != "" then . + {before: $before} else . end
       )} else . end')
 
-  api_write POST /tasks "$data"
+  local body
+  api_capture api_write POST /tasks "$data"; body=$TY_CAPTURED
+  printf '%s\n' "$body"
+  [[ -n "$area_id" ]] && tasks_area_old_server_check "$body" "refs-add"
+  return 0
 }
 
 tasks_get() {
@@ -1127,6 +1247,7 @@ tasks_update() {
   local title="" description="" clear_description="" base_updated_at=""
   local status="" priority="" due_date="" archived=""
   local project_id="" clear_project="" after="" before="" assignee="" clear_assignee=""
+  local area_id="" clear_area=""
 
   while [[ $# -gt 0 ]]; do
     case $1 in
@@ -1151,11 +1272,19 @@ tasks_update() {
       --no-project) clear_project="true"; shift ;;
       --assignee) require_flag_arg "--assignee" $#; assignee=$2; shift 2 ;;
       --no-assignee) clear_assignee="true"; shift ;;
+      --area) require_flag_arg "--area" $#; area_id=$2; shift 2 ;;
+      --no-area) clear_area="true"; shift ;;
       --after) require_flag_arg "--after" $#; after=$2; shift 2 ;;
       --before) require_flag_arg "--before" $#; before=$2; shift 2 ;;
       *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
   done
+
+  if [[ -n "$area_id" && "$clear_area" == "true" ]]; then
+    echo "Error: --area and --no-area cannot be combined" >&2
+    exit 1
+  fi
+  tasks_area_project_guard "$area_id" "$project_id"
 
   # A description write replaces the whole text, so the server refuses one
   # that does not say which version of the task it was based on
@@ -1195,6 +1324,8 @@ tasks_update() {
     --arg before "$before" \
     --arg assignee "$assignee" \
     --arg clearAssignee "$clear_assignee" \
+    --arg area "$area_id" \
+    --arg clearArea "$clear_area" \
     '{}
     | if $title != "" then . + {title: $title} else . end
     | if $desc != "" then . + {description: $desc}
@@ -1211,13 +1342,24 @@ tasks_update() {
     | if $assignee != "" then . + {assigneeAgentId: $assignee}
       elif $clearAssignee == "true" then . + {assigneeAgentId: null}
       else . end
+    | if $area != "" then . + {areaId: $area}
+      elif $clearArea == "true" then . + {areaId: null}
+      else . end
     | if ($after != "" or $before != "") then . + {position: (
         {}
         | if $after != "" then . + {after: $after} else . end
         | if $before != "" then . + {before: $before} else . end
       )} else . end')
 
-  api_request PUT "/tasks/$task_id" "$data"
+  local body
+  api_capture api_request PUT "/tasks/$task_id" "$data"; body=$TY_CAPTURED
+  printf '%s\n' "$body"
+  if [[ -n "$area_id" ]]; then
+    tasks_area_old_server_check "$body" "refs-add"
+  elif [[ "$clear_area" == "true" ]]; then
+    tasks_area_old_server_check "$body" "refs-remove"
+  fi
+  return 0
 }
 
 tasks_delete() {
@@ -4333,10 +4475,10 @@ TeamYou Tasks (ty tasks)
 Usage: teamyou.sh ty tasks <action> [arguments]
 
 Actions:
-  list [--status todo|in_progress|done|open] [--archived] [--priority high|medium|low|none] [--assignee me|none|<agent>] [--order-by createdAt|updatedAt|dueDate|priority] [--limit N]
-  create <title> [--description <text>] [--status todo|in_progress|done] [--priority high|medium|low|none] [--due-date <ISO8601>] [--project-id <id>] [--after <task_id>] [--before <task_id>] [--assignee <agent>]
+  list [--status todo|in_progress|done|open] [--priority high|medium|low|none] [--assignee me|none|<agent>] [--project-id <id>] [--area <area_id>] [--unfiled] [--due-after <ISO8601>] [--due-before <ISO8601>] [--overdue] [--archived [true|false]] [--order-by createdAt|updatedAt|dueDate|priority] [--order-direction asc|desc] [--limit N] [--cursor <cursor>] [--all]
+  create <title> [--description <text>] [--status todo|in_progress|done] [--priority high|medium|low|none] [--due-date <ISO8601>] [--project-id <id>] [--area <area_id>] [--after <task_id>] [--before <task_id>] [--assignee <agent>]
   get <task_id>
-  update <task_id> [--title <text>] [--description <text>] [--no-description] [--base-updated-at <ISO8601>] [--status todo|in_progress|done] [--priority PRIORITY] [--due-date <ISO8601>] [--archived] [--project-id <id>] [--no-project] [--after <task_id>] [--before <task_id>] [--assignee <agent>] [--no-assignee]
+  update <task_id> [--title <text>] [--description <text>] [--no-description] [--base-updated-at <ISO8601>] [--status todo|in_progress|done] [--priority PRIORITY] [--due-date <ISO8601>] [--archived] [--project-id <id>] [--no-project] [--area <area_id>] [--no-area] [--after <task_id>] [--before <task_id>] [--assignee <agent>] [--no-assignee]
   delete <task_id>
   start <task_id>
   complete <task_id>

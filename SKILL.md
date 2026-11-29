@@ -2,7 +2,7 @@
 name: teamyou
 description: Access the TeamYou API to manage knowledge topics, details, edges, semantic search, tasks, projects, areas, agent check-ins (`ty checkin`), and TY Agent Drive (document and file storage for agents, markdown today; noun `ty agent-drive`). Use when the user wants to store, retrieve, search, organize, or plan work in TeamYou, to write, read, or share a document on the agent drive, or when an agent checks in, on its schedule or when asked. Also use it at the start of a session to recall what the team knows, and before finishing a task to save what lasts.
 metadata:
-  version: '4.2.0'
+  version: '4.3.0'
   min_codex_version: '1.0.0'
   openclaw:
     primaryEnv: TEAMYOU_API_KEY
@@ -117,8 +117,8 @@ in your output.
   existing topic. A person's topic is their full name. Older topics may carry an `Area:`
   prefix; leave those names as they are and do not add prefixes to new ones.
 - **Filing is membership, not naming.** An area is a container. File a topic into an
-  existing area with `ty areas refs-add`; prefer existing areas, keep them few, and never
-  create an area for a single topic.
+  existing area with `ty areas refs-add`; prefer existing areas, keep them few, and never create an area for a single topic. File a task with `ty tasks create --area` or `ty tasks update --area`: a task sits in one area, and a task in a project takes the project's area.
+  Areas nest (`refs-add --target-type area`), at most one parent each: `ty areas list` gives every area's `parentId` and `subAreaIds`, and a second parent is refused with 409 `area_has_parent`.
 - **Details are atomic facts**: one fact per detail, up to 50 per call.
 - **Edges**: one edge row carries both directions (`label` plus `--mirror-label`). Create
   an edge only when knowing one topic materially helps when working the other; skip
@@ -129,7 +129,7 @@ in your output.
   ongoing plans). A person who will reappear gets a topic automatically. Link once per
   entity per batch.
 - **Projects**: `nextAction` is computed on every read and never stored. Read it; never
-  write it back. Every task and project has a key (`TASK-12`, `PROJ-2`) beside its `id`, and every command that takes the id takes the key too.
+  write it back. Every task and project has a key (`TASK-12`, `PROJ-2`) beside its `id`, and every command that takes the id takes the key too. **Snoozed means set aside:** a task, project or area with `snooze` set was snoozed by your person until `snooze.until` (null: until they bring it back), on itself or through its project or area (`snooze.by`). Do not comment on it, ask about it or work on it until then, and do not ask them to bring it back; check-ins hold its items until it ends.
 - **A task's title is a line; its description is the rest.** Put what done looks like, the
   context and the links in `--description` (Markdown, up to 10,000 characters; longer goes
   in an Agent Drive document linked from it). Lists carry only `descriptionExcerpt`; read
@@ -161,7 +161,7 @@ Long form, the entity mapping and worked workflows: [references/conventions.md](
 | Noun          | Most common                                         | Reference                                                     |
 | ------------- | --------------------------------------------------- | ------------------------------------------------------------- |
 | `graph`       | `topics-create`, `details-add`, `search-topics`     | [commands-graph.md](references/commands-graph.md)             |
-| `tasks`       | `create`, `start`, `list --status open`             | [commands-tasks.md](references/commands-tasks.md)             |
+| `tasks`       | `create --area`, `start`, `list --status open`      | [commands-tasks.md](references/commands-tasks.md)             |
 | `projects`    | `create` (one call: plan + refs), `get`, `doc-push` | [commands-projects.md](references/commands-projects.md)       |
 | `areas`       | `refs-add` (file a topic), `get --depth full`       | [commands-areas.md](references/commands-areas.md)             |
 | `proposals`   | `create`, `get` (during onboarding)                 | [commands-proposals.md](references/commands-proposals.md)     |

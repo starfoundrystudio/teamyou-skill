@@ -78,7 +78,7 @@ One ranked list across topics, details, tasks, projects, areas and Agent Drive d
 
 Each type is searched by meaning (vector), words (full-text) and spelling (trigram). The matches of each arm are pooled across types and fused ONCE by weighted RRF with a small recency boost, so a hit that matched on several arms outranks a single-arm hit of any type. Projects and areas have no vector arm. `score` is comparable within one response only; `methods` names the arms that matched.
 
-Each result carries its `type`, an absolute `url` and `structure` - where it sits: a detail's topic, a task's project and topic, a project's areas, a document's projects. Follow `structure` to the neighbours of a hit rather than searching again.
+Each result carries its `type`, an absolute `url` and `structure` - where it sits: a detail's topic, a task's project and topic, a project's areas, a document's projects, an area's parent. Follow `structure` to the neighbours of a hit rather than searching again.
 
 `counts` is the number of candidates per type BEFORE the cut to `limit`. One store failing does not fail the request: the failed type is named in `warnings` (`store_unavailable`) and is absent from `counts` and `results`. Nor does an unavailable query embedding: every type is then searched by words and spelling only, with an `embedding_unavailable` warning.
 

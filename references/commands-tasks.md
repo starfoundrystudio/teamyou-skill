@@ -4,6 +4,9 @@ Task management: priorities, due dates, status, archiving, and a place on a proj
 A task cannot go in a topic: topics hold knowledge, and work is grouped in projects. To keep
 a topic beside the work, add it to the project with `ty projects refs-add`.
 
+A task sits in at most one area. A task in a project takes the project's area, so you file
+only a task with no project: `create --area AREA_ID` or `update --area AREA_ID`.
+
 A task's `status` is `todo` (not started), `in_progress` (started) or `done`. "Open" means
 anything not done: `list --status open`. Start a task before you work on it (`start`), so
 no other session does the same work.
@@ -11,6 +14,8 @@ no other session does the same work.
 ## Contents
 
 - [Commands](#commands)
+- [Areas](#areas)
+- [Listing and paging](#listing-and-paging)
 - [Starting a task](#starting-a-task)
 - [Examples](#examples)
 - [Descriptions](#descriptions)
@@ -18,19 +23,20 @@ no other session does the same work.
 ## Commands
 
 ```bash
-# List tasks with filters. --status open is everything not done.
-teamyou.sh ty tasks list [--status todo|in_progress|done|open] [--archived] [--priority high|medium|low|none] [--assignee me|none|AGENT] [--order-by createdAt|updatedAt|dueDate|priority] [--limit N]
+# List tasks with filters. --status open is everything not done. --all follows every page.
+teamyou.sh ty tasks list [--status todo|in_progress|done|open] [--priority high|medium|low|none] [--assignee me|none|AGENT] [--project-id PROJECT_ID] [--area AREA_ID] [--unfiled] [--due-after DATE] [--due-before DATE] [--overdue] [--archived [true|false]] [--order-by createdAt|updatedAt|dueDate|priority] [--order-direction asc|desc] [--limit N] [--cursor CURSOR] [--all]
 
 # Create a task. --project-id puts it on a project plan (with --after / --before to
-# place it; omit both to append). Tasks never go in topics: topics hold knowledge.
-teamyou.sh ty tasks create "TITLE" [--description "DESC"] [--status todo|in_progress|done] [--priority high|medium|low|none] [--due-date "2026-02-01T00:00:00Z"] [--project-id PROJECT_ID] [--after TASK_ID] [--before TASK_ID] [--assignee AGENT]
+# place it; omit both to append). --area files a task with no project in an area.
+# Tasks never go in topics: topics hold knowledge.
+teamyou.sh ty tasks create "TITLE" [--description "DESC"] [--status todo|in_progress|done] [--priority high|medium|low|none] [--due-date "2026-02-01T00:00:00Z"] [--project-id PROJECT_ID] [--area AREA_ID] [--after TASK_ID] [--before TASK_ID] [--assignee AGENT]
 
 # Get a task
 teamyou.sh ty tasks get TASK-12
 
-# Update. --no-project takes it off the plan;
-# --no-assignee hands the task back to your person; --no-description clears it.
-teamyou.sh ty tasks update TASK_ID [--title "TITLE"] [--description "DESC"] [--no-description] [--base-updated-at UPDATED_AT] [--status todo|in_progress|done] [--priority PRIORITY] [--due-date "DATE"] [--archived] [--project-id PROJECT_ID] [--no-project] [--after TASK_ID] [--before TASK_ID] [--assignee AGENT] [--no-assignee]
+# Update. --no-project takes it off the plan; --area moves it to an area and --no-area
+# takes it out; --no-assignee hands the task back to your person; --no-description clears it.
+teamyou.sh ty tasks update TASK_ID [--title "TITLE"] [--description "DESC"] [--no-description] [--base-updated-at UPDATED_AT] [--status todo|in_progress|done] [--priority PRIORITY] [--due-date "DATE"] [--archived] [--project-id PROJECT_ID] [--no-project] [--area AREA_ID] [--no-area] [--after TASK_ID] [--before TASK_ID] [--assignee AGENT] [--no-assignee]
 
 # Delete
 teamyou.sh ty tasks delete TASK_ID
@@ -57,9 +63,10 @@ Notes:
   never reused): every `TASK_ID` above, including `--after` and `--before`, takes either,
   and `--project-id` takes a project's id or key (`PROJ-2`). Responses always echo the
   `id`, with the `key` beside it on every task.
-- `list` returns up to `--limit` tasks, default 100, maximum 100 (a larger value is a 400).
-  Archived tasks are excluded unless you pass `--archived`, which lists archived tasks
-  instead. Responses are `{ tasks: [Task] }`; every other action returns `{ task: Task }`
+- `list` returns up to `--limit` tasks a page, default 100, maximum 100 (a larger value is
+  a 400); see [Listing and paging](#listing-and-paging). Archived tasks are excluded unless
+  you pass `--archived`, which lists archived tasks instead (`--archived false` is the
+  default). Responses are `{ tasks: [Task] }`; every other action returns `{ task: Task }`
   (deletes return `{ success: true }`). Read those keys: the same value also rides under a
   deprecated older key for clients that predate them.
 - A single task carries `url`, its web page (`/tasks/TASK-12`); a list carries one
@@ -88,6 +95,46 @@ Notes:
   is visible to everyone on the thread, so do not volunteer unrelated work in it.
 - A task on a project plan keeps its plan position when completed; a project's
   `nextAction` is the first incomplete, non-archived task in plan order, started or not.
+
+## Areas
+
+Every task carries `area`: `{ id, name, via }`, or `null` when it is in none. `via` is
+`direct` when the task itself is filed there, `project` when it takes its project's area.
+
+- A task sits in one area. `update --area` moves it; `--no-area` takes it out.
+- A task in a project takes the project's area. `--area` on such a task is a 400
+  `task_in_project` naming the project, and `--area` beside `--project-id` is refused before
+  sending. Moving a task into a project drops its own area. To move it out and file it in
+  one step: `update TASK_ID --no-project --area AREA_ID`.
+- An unknown area is a 404 `area_not_found`, on writes and on `list --area`. Areas are named by
+  id only (`ty areas list`).
+- `ty areas refs-add` with a task follows the same rule: it refuses a task in a project and a
+  task already in another area (409 `task_area_conflict`). Use `update --area`.
+
+## Listing and paging
+
+Filters add up: a task must match every one you pass.
+
+- `--project-id` takes a project's id or key; an unknown one is a 404 `project_not_found`.
+- `--area` lists the tasks in that area and its sub-areas, filed directly or through their
+  project.
+- `--unfiled` lists tasks in no project and no area. It cannot go with `--project-id`.
+- `--due-after` includes the instant you give; `--due-before` excludes it. So
+  `--due-after 2026-12-01T00:00:00Z --due-before 2026-12-08T00:00:00Z` is one week, and the
+  next week starts where it ends. Give a time with `Z` or an offset. Tasks with no due
+  date match neither.
+- `--overdue` lists tasks due before now that are not done, started ones included.
+
+A list returns one page: `{ tasks, cursor, hasMore }`. While `hasMore` is true, pass the
+`cursor` back with `--cursor`, and the same filters and `--order-by` / `--order-direction`
+(a cursor made with another order is a 400). `cursor` is `null` on the last page.
+
+`--all` does that for you and prints one body with every task (`--limit` is then the page
+size). It cannot go with `--cursor`.
+
+If a list prints `[TeamYou] this TeamYou server ignored the new list filters`, the server
+is older than these filters and the list is unfiltered: do not act on it as if it were
+filtered.
 
 ## Starting a task
 
@@ -123,6 +170,16 @@ how a second session finds out the work is taken, so run it before you begin, no
   --description "Check TeamYou API skill PR" \
   --priority high \
   --due-date "2026-01-31T17:00:00Z"
+
+# Everything open in an area (and its sub-areas), every page
+"$TY_DIR/scripts/teamyou.sh" ty tasks list --area AREA_ID --status open --all
+
+# Open tasks that are overdue, and open tasks with no project or area
+"$TY_DIR/scripts/teamyou.sh" ty tasks list --overdue
+"$TY_DIR/scripts/teamyou.sh" ty tasks list --unfiled --status open
+
+# A task in an area, with no project
+"$TY_DIR/scripts/teamyou.sh" ty tasks create "Renew the domain" --area AREA_ID
 
 # Add a step to the end of a project plan
 "$TY_DIR/scripts/teamyou.sh" ty tasks create "Book the inspector" --project-id PROJ-2

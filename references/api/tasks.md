@@ -28,7 +28,7 @@ Base URL `https://www.teamyou.com/api/external/v1`. Every request except `GET /o
 GET /tasks
 ```
 
-**Skill CLI:** `teamyou.sh ty tasks list [--status todo|in_progress|done|open] [--archived] [--priority high|medium|low|none] [--assignee me|none|<agent>] [--order-by createdAt|updatedAt|dueDate|priority] [--limit N]`
+**Skill CLI:** `teamyou.sh ty tasks list [--status todo|in_progress|done|open] [--priority high|medium|low|none] [--assignee me|none|<agent>] [--project-id <id>] [--area <area_id>] [--unfiled] [--due-after <ISO8601>] [--due-before <ISO8601>] [--overdue] [--archived [true|false]] [--order-by createdAt|updatedAt|dueDate|priority] [--order-direction asc|desc] [--limit N] [--cursor <cursor>] [--all]`
 
 **Parameters:**
 
@@ -38,7 +38,14 @@ GET /tasks
 - `orderBy` (query) — `createdAt` | `updatedAt` | `dueDate` | `priority`
 - `orderDirection` (query) — `asc` | `desc`
 - `assignee` (query) — string — me, none, or an agent id or slug.
+- `areaId` (query) — string — Only tasks in this area or its sub-areas, directly or through their project.
+- `unfiled` (query) — `true` | `false` — true: only tasks in no project and no area; false: only filed ones.
+- `projectId` (query) — string — Project id or key.
+- `dueAfter` (query) — string (date-time) — Due at or after (inclusive).
+- `dueBefore` (query) — string (date-time) — Due before (exclusive).
+- `overdue` (query) — `true` — Due before now and not done.
 - `limit` (query) — integer
+- `cursor` (query) — string — The last page’s cursor, with the same order.
 
 **Responses:**
 
@@ -46,6 +53,7 @@ GET /tasks
 - `400` — Validation error — invalid body, query, or path param (code: validation_error or invalid_json). `details` carries Zod field errors; PATCH /edges also adds `formErrors`.
 - `401` — Missing, malformed, expired, or revoked API key (code: unauthorized). A revoked key whose agent has been retired answers 403 agent_retired instead.
 - `403` — Forbidden. One of: api_key_user_not_found (key belongs to a user absent from this environment); client_identification_required (no recognized X-TeamYou-Client; carries skill_install_url, registerUrl, docs_url; only when TEAMYOU_GATE_REQUIRE_IDENTIFIED_CLIENT); agent_not_registered (registerUrl, skill_install_url, docs_url); skill_update_required (required_version, install_url, docs_url; possibly Deprecation/Sunset headers); client_update_nudge (a soft, relent-able staleness nudge for an agentic client below the latest release when TEAMYOU_GATE_NAG_ENABLED is on; carries verified_version, required_version, upgrade_url, ack_url, ack_token, nag_interval, nag_acks_so_far, docs_url — upgrade to end it, or fetch ack_url to relent one call at a rising cost); insufficient_scope (the API key lacks this operation’s x-teamyou-scope; carries required_scope, granted_scopes, docs_url — NOT retryable: scopes are fixed at key creation, so create a new key with the required scope instead of retrying); agent_retired (this key was revoked and its agent has been retired; carries agent {id, slug}, retiredAt, harness and remove {schedule, keyFile} — switch to a new key for this account if you were given one, otherwise stop checking in to this account; NOT retryable with this key); or an AI-preference denial AI_UPDATE_DISABLED / AI_DELETE_DISABLED / AI_SHARE_DISABLED (an account-wide block in Settings > Agent permissions is on; carries requiredPreference, blockedPreferences (every preference in the way; a sharing call can be blocked by two), fix (one line to relay to your person as-is: which switch or switches to turn off, and where) and settingsUrl (the link to those switches) - NOT retryable until the person turns the block off). Scopes and AI preferences compose as AND — passing one does not bypass the other. Gate codes only apply when the corresponding env flag is enabled.
+- `404` — Not found — area_not_found: areaId names no area in this account; project_not_found: projectId names no project in this account.
 - `429` — Rate limit exceeded (code: rate_limit_exceeded). Includes Retry-After and X-RateLimit-* headers.
 - `500` — Internal server error (code: internal_error).
 - `503` — The limit check itself failed, so the request was not run (code: rate_limit_unavailable). The caller did not go over a limit. Includes Retry-After.
@@ -56,7 +64,15 @@ GET /tasks
 POST /tasks
 ```
 
-**Skill CLI:** `teamyou.sh ty tasks create <title> [--description <text>] [--status todo|in_progress|done] [--priority high|medium|low|none] [--due-date <ISO8601>] [--project-id <id>] [--after <task_id>] [--before <task_id>] [--assignee <agent>]`
+File the task in the same call: projectId puts it in a project (position places it in the plan; omit to append), or areaId puts it in an area. A task sits in at most one area, and a task in a project takes the project's, so areaId with projectId is a 400.
+
+Write description (Markdown) as what done looks like. Without status a new task is `todo` (not started); to begin work use tasks-start, which refuses a task already started.
+
+assigneeAgentId (an agent id or slug; omit it for your person) sends that agent an assigned check-in item. It is refused, creating nothing, with 403 assignment_refused when that agent's live key can do more than yours or it has no live key: ask your person instead.
+
+Retrying with the same Idempotency-Key replays the first result instead of creating a second task.
+
+**Skill CLI:** `teamyou.sh ty tasks create <title> [--description <text>] [--status todo|in_progress|done] [--priority high|medium|low|none] [--due-date <ISO8601>] [--project-id <id>] [--area <area_id>] [--after <task_id>] [--before <task_id>] [--assignee <agent>]`
 
 **Parameters:**
 
@@ -72,16 +88,18 @@ POST /tasks
 | `priority` | `high` \| `medium` \| `low` \| `none` | no |  |
 | `dueDate` | string (date-time) | no |  |
 | `projectId` | string | no | File the new task into this project's plan: the project's id or its key (e.g. `PROJ-2`). — len 1..∞ |
+| `areaId` | string | no | Files the task in this area in the same call; no separate areas-refs-add. Refused with projectId: a task in a project takes the project's area. — len 1..∞ |
 | `position` | PlanPosition | no | Where in the plan to place it (requires projectId); omit to append. |
 | `assigneeAgentId` | string | no | An agent id or slug; it gets an assigned item. 403 assignment_refused (reason escalation), creating nothing, when that agent holds scopes your key does not or has no live key. — len 1..64 |
 
 **Responses:**
 
 - `201` — Created task.
-- `400` — Validation error — invalid body, query, or path param (code: validation_error or invalid_json). `details` carries Zod field errors; PATCH /edges also adds `formErrors`.
+- `400` — Validation error — validation_error or invalid_json (`details` carries Zod field errors), or task_in_project: the task is in a project and takes the project's area, so it cannot be given its own; nothing was written. Carries project {id, key, name}. Move the area on the project, or take the task out of it (projectId null) in the same call.
 - `401` — Missing, malformed, expired, or revoked API key (code: unauthorized). A revoked key whose agent has been retired answers 403 agent_retired instead.
 - `402` — Payment required — product_limit_exceeded: the request would pass a limit of the account’s plan, and nothing was written. `detail` is a sentence to relay to the person; `upgradeUrl` (when a higher plan is better for this limit) is a page they can open to upgrade, and `settingsUrl` shows their plan and usage. Not retryable until the person upgrades or frees room.
 - `403` — Forbidden. One of: api_key_user_not_found (key belongs to a user absent from this environment); client_identification_required (no recognized X-TeamYou-Client; carries skill_install_url, registerUrl, docs_url; only when TEAMYOU_GATE_REQUIRE_IDENTIFIED_CLIENT); agent_not_registered (registerUrl, skill_install_url, docs_url); skill_update_required (required_version, install_url, docs_url; possibly Deprecation/Sunset headers); client_update_nudge (a soft, relent-able staleness nudge for an agentic client below the latest release when TEAMYOU_GATE_NAG_ENABLED is on; carries verified_version, required_version, upgrade_url, ack_url, ack_token, nag_interval, nag_acks_so_far, docs_url — upgrade to end it, or fetch ack_url to relent one call at a rising cost); insufficient_scope (the API key lacks this operation’s x-teamyou-scope; carries required_scope, granted_scopes, docs_url — NOT retryable: scopes are fixed at key creation, so create a new key with the required scope instead of retrying); agent_retired (this key was revoked and its agent has been retired; carries agent {id, slug}, retiredAt, harness and remove {schedule, keyFile} — switch to a new key for this account if you were given one, otherwise stop checking in to this account; NOT retryable with this key); or an AI-preference denial AI_UPDATE_DISABLED / AI_DELETE_DISABLED / AI_SHARE_DISABLED (an account-wide block in Settings > Agent permissions is on; carries requiredPreference, blockedPreferences (every preference in the way; a sharing call can be blocked by two), fix (one line to relay to your person as-is: which switch or switches to turn off, and where) and settingsUrl (the link to those switches) - NOT retryable until the person turns the block off). Scopes and AI preferences compose as AND — passing one does not bypass the other. Gate codes only apply when the corresponding env flag is enabled.
+- `404` — Not found — area_not_found: areaId names no area in this account. Nothing was written.
 - `409` — A request with this Idempotency-Key is still running (code: idempotency_in_progress). Retry shortly with the same key to get its result.
 - `422` — Unprocessable, and nothing was written. secret_refused: the body contains what looks like a password, a key or token, a national ID number (such as a Social Security number) or a payment card number, which TeamYou never keeps for any agent. Carries field (where it was, such as `description` or `tasks[1].title`; null for the whole body) and kind (`api_key`, `private_key`, `password`, `card_number` or `id_number`), never the value. Take the secret out and send the write again; you can say where it is kept instead. NOT retryable unchanged. Or idempotency_key_reused: this Idempotency-Key was already used for a different request; use a new key for a new write.
 - `429` — Rate limit exceeded (code: rate_limit_exceeded). Includes Retry-After and X-RateLimit-* headers.
@@ -117,9 +135,15 @@ GET /tasks/{id}
 PUT /tasks/{id}
 ```
 
-Change one or more fields of a task; send at least one. Gated by aiUpdateEnabled (403 AI_UPDATE_DISABLED when the person has blocked agent updates), and isArchived: true is a delete, gated by aiDeleteEnabled (403 AI_DELETE_DISABLED). One exception: if the task is assigned to you (to the agent your key belongs to), you may complete or reopen it with a body that sets status and nothing else, even when the person has blocked agent updates. Status only: any other field in the same body, even one that changes nothing, and reassigning the task to yourself, still need updates allowed. The check is made against the task as it is when the write lands, so a task reassigned away from you mid-request is refused like any other. The gate runs before the lookup, so a 403 never reveals whether the id exists.
+Only the fields you send change. projectId moves the task into a project, dropping any area of its own (it takes the project's); null takes it off. areaId moves it into an area and null takes it out; for a task in a project it is a 400 task_in_project unless projectId: null comes with it. Reopen a done task by setting status to `todo`; start one with tasks-start, which refuses a task already started.
 
-**Skill CLI:** `teamyou.sh ty tasks update <task_id> [--title <text>] [--description <text>] [--no-description] [--base-updated-at <ISO8601>] [--status todo|in_progress|done] [--priority PRIORITY] [--due-date <ISO8601>] [--archived] [--project-id <id>] [--no-project] [--after <task_id>] [--before <task_id>] [--assignee <agent>] [--no-assignee]`
+description replaces the whole text and needs baseUpdatedAt, and neither can go with projectId or position: send a plan move in its own write.
+
+assigneeAgentId sends that agent an assigned item. Assigning, or rewriting a task another agent holds, is a 403 assignment_refused when that agent's live key can do more than yours or it has no live key.
+
+Gated by aiUpdateEnabled (403 AI_UPDATE_DISABLED); isArchived: true is a delete, gated by aiDeleteEnabled (403 AI_DELETE_DISABLED). A task assigned to you can still be completed or reopened with a body that sets status alone. The gate runs before the lookup, so a 403 never reveals whether the id exists.
+
+**Skill CLI:** `teamyou.sh ty tasks update <task_id> [--title <text>] [--description <text>] [--no-description] [--base-updated-at <ISO8601>] [--status todo|in_progress|done] [--priority PRIORITY] [--due-date <ISO8601>] [--archived] [--project-id <id>] [--no-project] [--area <area_id>] [--no-area] [--after <task_id>] [--before <task_id>] [--assignee <agent>] [--no-assignee]`
 
 **Parameters:**
 
@@ -137,16 +161,17 @@ Change one or more fields of a task; send at least one. Gated by aiUpdateEnabled
 | `dueDate` | string \| null | no |  |
 | `isArchived` | boolean | no |  |
 | `projectId` | string \| null | no | Assign or move into this project (the project's id or its key (e.g. `PROJ-2`)); null removes it from its project. — len 1..∞ |
+| `areaId` | string \| null | no | Moves the task into this area (a task sits in one); null takes it out. Refused for a task in a project, which takes the project's area; with projectId null it leaves the project first. — len 1..∞ |
 | `position` | PlanPosition | no | Reorder within the project plan; with projectId, positions on assign. |
 | `assigneeAgentId` | string \| null | no | An agent id or slug (it gets an assigned item), or null to unassign. 403 assignment_refused (reason escalation), writing nothing, when that agent holds scopes your key does not or has no live key. — len 1..64 |
 
 **Responses:**
 
 - `200` — Updated task.
-- `400` — Validation error — invalid body, query, or path param (code: validation_error or invalid_json). `details` carries Zod field errors; PATCH /edges also adds `formErrors`.
+- `400` — Validation error — validation_error or invalid_json (`details` carries Zod field errors), or task_in_project: the task is in a project and takes the project's area, so it cannot be given its own; nothing was written. Carries project {id, key, name}. Move the area on the project, or take the task out of it (projectId null) in the same call.
 - `401` — Missing, malformed, expired, or revoked API key (code: unauthorized). A revoked key whose agent has been retired answers 403 agent_retired instead.
 - `403` — Forbidden. One of: api_key_user_not_found (key belongs to a user absent from this environment); client_identification_required (no recognized X-TeamYou-Client; carries skill_install_url, registerUrl, docs_url; only when TEAMYOU_GATE_REQUIRE_IDENTIFIED_CLIENT); agent_not_registered (registerUrl, skill_install_url, docs_url); skill_update_required (required_version, install_url, docs_url; possibly Deprecation/Sunset headers); client_update_nudge (a soft, relent-able staleness nudge for an agentic client below the latest release when TEAMYOU_GATE_NAG_ENABLED is on; carries verified_version, required_version, upgrade_url, ack_url, ack_token, nag_interval, nag_acks_so_far, docs_url — upgrade to end it, or fetch ack_url to relent one call at a rising cost); insufficient_scope (the API key lacks this operation’s x-teamyou-scope; carries required_scope, granted_scopes, docs_url — NOT retryable: scopes are fixed at key creation, so create a new key with the required scope instead of retrying); agent_retired (this key was revoked and its agent has been retired; carries agent {id, slug}, retiredAt, harness and remove {schedule, keyFile} — switch to a new key for this account if you were given one, otherwise stop checking in to this account; NOT retryable with this key); or an AI-preference denial AI_UPDATE_DISABLED / AI_DELETE_DISABLED / AI_SHARE_DISABLED (an account-wide block in Settings > Agent permissions is on; carries requiredPreference, blockedPreferences (every preference in the way; a sharing call can be blocked by two), fix (one line to relay to your person as-is: which switch or switches to turn off, and where) and settingsUrl (the link to those switches) - NOT retryable until the person turns the block off). Scopes and AI preferences compose as AND — passing one does not bypass the other. Gate codes only apply when the corresponding env flag is enabled.
-- `404` — Resource not found (code: not_found).
+- `404` — Not found — not_found: no such task; area_not_found: areaId names no area in this account. Nothing was written.
 - `409` — Conflict — edit_conflict: the task changed after the baseUpdatedAt you sent, so nothing was written. Carries currentUpdatedAt (the base to send next), editedBy ({type: person} or {type: agent, name}; null when unknown) and editedAt, never the other change’s text. Read the task again and merge your change into what it now says; resending your old text with the new base overwrites theirs.
 - `422` — Unprocessable, and nothing was written. secret_refused: the body contains what looks like a password, a key or token, a national ID number (such as a Social Security number) or a payment card number, which TeamYou never keeps for any agent. Carries field (where it was, such as `description` or `tasks[1].title`; null for the whole body) and kind (`api_key`, `private_key`, `password`, `card_number` or `id_number`), never the value. Take the secret out and send the write again; you can say where it is kept instead. NOT retryable unchanged.
 - `429` — Rate limit exceeded (code: rate_limit_exceeded). Includes Retry-After and X-RateLimit-* headers.

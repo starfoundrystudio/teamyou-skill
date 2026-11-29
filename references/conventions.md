@@ -53,6 +53,9 @@ with `ty areas refs-add`, not spelling the area into the name.
   "Family", "Hobbies", "Work", "Career", "People"). Never create an area for a single
   topic.
 - A topic can sit in more than one area when it genuinely belongs to both.
+- A task sits in at most one area, and a task in a project takes the project's area. File
+  a task with `ty tasks create --area AREA_ID` or move it with `ty tasks update --area`;
+  `ty tasks list --area AREA_ID` lists an area's tasks, sub-areas and projects included.
 - Read broad, file specific: `ty areas get AREA_ID --depth full` rolls up everything the
   nested sub-areas contribute; file each topic into the most specific area that fits.
 

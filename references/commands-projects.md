@@ -35,6 +35,14 @@ tasks, other projects, documents, urls). `projects get` is the one-call orientat
   (for example `user://owner: approve the rollout plan`) and set `--status waiting`. They
   then see it under Needs you on their Home, and it clears once the project is no longer
   waiting on them. A plain name (`Bill`) is stored as text and notifies no one.
+  `agent://<slug>` in `--waiting-on` parks it on another agent instead.
+- **Every way you wait is drawn on your person's Team page**, as time you spent waiting on
+  them or on another agent: a parked project, an unassigned checkpoint that is the plan's
+  next step, a `user://owner` question on a task, `--state waiting_for_you` on a claimed
+  check-in item, and a `ty checkin send --notify-on-reply`. There is no separate "I'm
+  blocked" call. Pick the one that says what you are doing: to stop until they answer, put
+  a checkpoint before your next step; to ask and keep working, comment on a task that is
+  not the next step.
 - `dueDate` is a calendar day (`YYYY-MM-DD`), a soft target that drives no behaviour. A
   task's due date is a date-time instant; the shapes differ.
 - Every reference a read returns carries `display`, its human name resolved from the live
