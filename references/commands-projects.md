@@ -23,9 +23,25 @@ tasks, other projects, documents, urls). `projects get` is the one-call orientat
   never reused), and so is a task (`TASK-12`): every `PROJECT_ID` and `TASK_ID` below, and
   `--target-id` and `--ref` for a task or project, take either. Responses always echo the
   `id`, with the `key` beside it.
-- **`nextAction` is computed on every read and never stored.** It is the first incomplete,
-  non-archived task in plan order, or `null` when the plan is finished or empty. Read it
-  when deciding what to do next; never write it back.
+- **`nextAction` is computed on every read and never stored.** It is the first non-archived
+  task in plan order that is not done, or is done and waiting for your person's review
+  (`reviewState: pending`), or `null` when the plan is finished or empty. Read it when
+  deciding what to do next; never write it back.
+- **Review each step.** `reviewMode` is `self_driving` (a finished step lets the next one
+  start at the next check-in) or `review_each_step` (a step an agent finishes waits for
+  your person's approval). A step's `reviewAfter` overrides it: `true` always waits,
+  `false` never does, `null` follows the project. A new project starts as the account's
+  `defaultReviewMode` (on `GET /preferences`). When a step you finish waits, it is `done` with
+  `reviewState: pending` and stays the `nextAction`, as your person's turn whoever it is
+  assigned to; nothing after it starts until they approve it (`reviewState: approved`).
+  Starting, completing or changing the status of a later step is a 409 `review_pending`
+  naming the step waiting: tell your person it is ready for their review, with its link,
+  and don't add a checkpoint to hold it, since the review already does. If they send it
+  back, it returns to `todo` with their reason as a comment on it (`reviewSendBacks`
+  counts how often): read it, `ty tasks start` it again and finish it. Only your person
+  sets `reviewMode` and `reviewAfter`, approves or sends back, in the web app: a create or
+  update carrying `reviewMode`, `reviewAfter`, `reviewState` or `review` is refused with
+  403 `owner_only_setting` (`settingsUrl`, `fix`), never silently dropped.
 - Status is one of `active | waiting | done | archived`. `--waiting-on` names who or what
   the work is blocked on — a short name or phrase (`Bill`, `legal review`), not a status
   update. Both project surfaces draw it in a narrow fixed-width slot and truncate the

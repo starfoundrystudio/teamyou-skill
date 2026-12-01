@@ -12,8 +12,9 @@ A proposal is your first pass at what TeamYou should hold about your person (wha
 
 ## Semantics
 
-- **Submitting saves nothing.** `create` stores the proposal and returns `reviewUrl`. Give
-  your person that link. On the page they untick what they don't want, choose for any
+- **Submitting saves nothing.** `create` stores the proposal and returns `reviewUrl`, and
+  a `next` that says what to do with it: put the link in your reply to your person, as a
+  link they can click. On the page they untick what they don't want, choose for any
   likely duplicate (use what they already have, keep it separate, or leave it out), and
   click Add to TeamYou, which saves everything they kept at once. Send the link, not a list
   of what you proposed: offer "Tell me when you've added it, or ask me to list it here", and
@@ -39,8 +40,8 @@ teamyou.sh ty proposals update <proposal_id> <file>
 
 ## The body
 
-`<file>` holds one JSON object: an optional `playback` (what you heard, in your own words,
-shown at the top of the page) and `items`, 1 to 100 of them. Items name each other by
+`<file>` holds one JSON object: `playback` (a short plain summary of what you heard about
+your person, shown beside the review) and `items`, 1 to 100 of them. Both are required. Items name each other by
 `ref`, a slug you choose (lowercase letters, digits and `-`), unique in the proposal.
 Every item says where it came from: `source` is `conversation` (they told you) or
 `agent_memory` (you already knew).
@@ -52,7 +53,7 @@ an item without saying so, and never split one pass across two proposals.
 | `kind`    | Fields                                                                     | Shown under                     |
 | --------- | -------------------------------------------------------------------------- | ------------------------------- |
 | `area`    | `name`, `parentRef`?                                                       | Areas                           |
-| `topic`   | `name`, `description`?, `person`?, `areaRef`?                              | People (person), else Knowledge |
+| `topic`   | `name`, `description`, `person`?, `areaRef`?                               | People (person), else Knowledge |
 | `detail`  | `topicRef`, `content`                                                      | its topic                       |
 | `project` | `name`, `goal`?, `areaRef`?, `tasks`? (`[{ "title", "assigneeAgentId" }]`) | Work                            |
 | `link`    | `fromRef`, `toRef` (topics or projects)                                    | on both ends                    |
@@ -78,6 +79,7 @@ owner beside each task, and Build assigns it. An unknown or retired agent is a 4
       "ref": "ana",
       "source": "conversation",
       "name": "Ana",
+      "description": "Runs design for the spring launch.",
       "person": true,
       "areaRef": "work"
     },
@@ -110,8 +112,10 @@ owner beside each task, and Build assigns it. An unknown or retired agent is a 4
 }
 ```
 
-A bad ref, a ref of the wrong kind or a link from an item to itself is a 400 naming the
-field (`items.3.areaRef`), and nothing is stored.
+Every topic needs a one-line `description` of what it is about. A missing description or
+playback, a bad ref, a ref of the wrong kind or a link from an item to itself is a 400
+naming the field (`items.3.description`, `playback`) and saying what to fix, and nothing
+is stored.
 
 ## After Add to TeamYou
 
@@ -121,6 +125,10 @@ field (`items.3.areaRef`), and nothing is stored.
 - `created` counts, `reused`, and `skipped` with a reason for each item that was not added;
 - `links`: a titled TeamYou page for each created area, topic and project, for when you
   show your person what was added (their project's last step says when).
+
+Its `next` holds `projects` (each project the Add created) and an `instruction`: when you
+offer next steps, make one offer with its way out, planning those projects' steps or
+exploring TeamYou first, and do not ask again in that session if they pass.
 
 Adding it ticks the steps the person's review closes; read the project for the next open
 step.

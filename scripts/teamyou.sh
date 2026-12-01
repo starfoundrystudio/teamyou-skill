@@ -81,9 +81,9 @@ RETIRED_IS_RESULT=false
 # send a raw token. SKILL_VERSION_GUID is the un-fakeable per-version anchor
 # (TYDEV-984); it is also omitted when empty (a build that did not mint one).
 SKILL_CLIENT="ty-skill"
-SKILL_VERSION="4.3.0"
+SKILL_VERSION="4.3.1"
 SKILL_VARIANT="public"
-SKILL_VERSION_GUID="vg_KNkZBENsxGeG"
+SKILL_VERSION_GUID="vg_yIJZfY1zJXIm"
 
 # Where each agent's key file lives: one file per agent, named by its slug, so
 # two agents on one machine never read each other's key. A preview build
@@ -4577,9 +4577,11 @@ Actions:
 
 Notes:
   <file> holds the JSON request body: {"playback": ..., "items": [...]}.
-  Only your person approves a proposal, on its review page (reviewUrl):
-  give them the link, wait for them to say done, then get it. Say what you
-  leave out in the chat; leftOut is refused and never stored.
+  playback (a short summary of what you heard) and a description on every
+  topic are required. Only your person approves a proposal, on its review
+  page: put the link in your reply, wait for them to say done, then get it.
+  Do what each answer's "next" says. Say what you leave out in the chat;
+  leftOut is refused and never stored.
 EOF
 }
 # GENERATED-FROM-OPENAPI:proposals:end

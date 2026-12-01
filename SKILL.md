@@ -2,7 +2,7 @@
 name: teamyou
 description: Access the TeamYou API to manage knowledge topics, details, edges, semantic search, tasks, projects, areas, agent check-ins (`ty checkin`), and TY Agent Drive (document and file storage for agents, markdown today; noun `ty agent-drive`). Use when the user wants to store, retrieve, search, organize, or plan work in TeamYou, to write, read, or share a document on the agent drive, or when an agent checks in, on its schedule or when asked. Also use it at the start of a session to recall what the team knows, and before finishing a task to save what lasts.
 metadata:
-  version: '4.3.0'
+  version: '4.3.1'
   min_codex_version: '1.0.0'
   openclaw:
     primaryEnv: TEAMYOU_API_KEY
@@ -129,7 +129,7 @@ in your output.
   ongoing plans). A person who will reappear gets a topic automatically. Link once per
   entity per batch.
 - **Projects**: `nextAction` is computed on every read and never stored. Read it; never
-  write it back. Every task and project has a key (`TASK-12`, `PROJ-2`) beside its `id`, and every command that takes the id takes the key too. **Snoozed means set aside:** a task, project or area with `snooze` set was snoozed by your person until `snooze.until` (null: until they bring it back), on itself or through its project or area (`snooze.by`). Do not comment on it, ask about it or work on it until then, and do not ask them to bring it back; check-ins hold its items until it ends.
+  write it back. Every task and project has a key (`TASK-12`, `PROJ-2`) beside its `id`, and every command that takes the id takes the key too. **Snoozed means set aside:** a task, project or area with `snooze` set was snoozed by your person until `snooze.until` (null: until they bring it back), on itself or through its project or area (`snooze.by`). Do not comment on it, ask about it or work on it until then, and do not ask them to bring it back; check-ins hold its items until it ends. **A step can wait for review.** In a project whose `reviewMode` is `review_each_step` (or on a step whose `reviewAfter` is true), a step you finish is `done` with `reviewState: pending`, and it stays the project's `nextAction` as your person's review until they approve it. That is the hold: do not start the next step (`ty tasks start` refuses it with `review_pending`), do not add a checkpoint after it, and tell them it is ready for their review, with its link. If they send it back, it returns to `todo` with their reason as a comment: read it, start the step again and finish it. Only your person sets `reviewMode` and `reviewAfter`, in the web app; a write carrying either is refused with `owner_only_setting`, so tell them where it is.
 - **A task's title is a line; its description is the rest.** Put what done looks like, the
   context and the links in `--description` (Markdown, up to 10,000 characters; longer goes
   in an Agent Drive document linked from it). Lists carry only `descriptionExcerpt`; read

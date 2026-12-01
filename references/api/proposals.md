@@ -24,7 +24,7 @@ Submits your first-pass proposal for your person to review in TeamYou. Nothing i
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `kind` | `onboarding` | no |  |
-| `playback` | string \| null | no | What you heard, in your own words, shown on the review page. — len 0..4000 |
+| `playback` | string | yes | What you heard about your person, shown on the review page. — len 1..4000 |
 | `items` | ProposalItem[] | yes | Areas, topics (`person: true` for a person, shown under People and saved as an ordinary topic), details on a topic, projects with tasks, and links. Each item has a `ref`, a slug unique in the proposal that other items point at (`areaRef`, `topicRef`, `fromRef`, `toRef`), and a `source`: `conversation` (your person said it) or `agent_memory` (you already knew it). A link joins two topics, or puts one end on a project; file into an area with `areaRef`, and nest an area with `parentRef` (the ref of another area, or the id `area_…` of an area your person has). Every task names its owner in `assigneeAgentId`: an agent id or slug (yours for your own steps), or null for your person; never put the owner in the title. An unknown or retired agent is a 400. Topic names must differ. A bad or wrong-kind ref, or a link to itself, is a 400 naming the field. Never send what you leave out (`leftOut`): say it in the chat; it is refused and never stored. — max 100 items |
 
 **Responses:**
@@ -81,7 +81,7 @@ Replaces the proposal's `playback`, `items`, or both while it is in review; new 
 
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `playback` | string \| null | no | len 0..4000 |
+| `playback` | string | no | len 1..4000 |
 | `items` | ProposalItem[] | no | Replaces every item, as on create. Keep each unchanged item's ref: on the review page your person's choices on unchanged items are kept, and new or changed items are marked. — max 100 items |
 
 **Responses:**

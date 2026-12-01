@@ -94,7 +94,10 @@ Notes:
   response lists `notified`, including any notification a guardrail refused. Thread text
   is visible to everyone on the thread, so do not volunteer unrelated work in it.
 - A task on a project plan keeps its plan position when completed; a project's
-  `nextAction` is the first incomplete, non-archived task in plan order, started or not.
+  `nextAction` is the first incomplete, non-archived task in plan order, started or not,
+  or a finished step waiting for your person's review (`reviewState: pending`). Behind a
+  pending review, `start`, `complete` and a status `update` on a later step are refused
+  with 409 `review_pending` (review each step, under `ty projects`).
 
 ## Areas
 
