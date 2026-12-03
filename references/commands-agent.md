@@ -4,7 +4,7 @@ Registration is a **display-only** record so the user can see and manage who is 
 their behalf. The API key remains the only auth boundary; the record never grants access.
 
 ```text
-teamyou.sh ty agent register [--slug <slug> | --openclaw-instance-id <instance-id>] [--kind claude|codex|perplexity|openclaw|muse|instinct|hermes|grok|chatgpt|other] [--name <display name>] [--model <model>]
+teamyou.sh ty agent register [--slug <slug> | --openclaw-instance-id <instance-id>] [--kind claude|codex|perplexity|openclaw|muse|instinct|hermes|grok|chatgpt|antigravity|other] [--name <display name>] [--model <model>]
 teamyou.sh ty agent whoami
 teamyou.sh ty agent list
 teamyou.sh ty agent ack-rename
@@ -56,7 +56,9 @@ migratable or cloud agents, the host for machine-pinned harnesses), and persiste
 in YOUR OWN configuration (`TEAMYOU_AGENT_SLUG` in your harness's environment settings, never a
 shell profile other agents on the machine share; the key in a secret store that passes it into
 your commands, or otherwise in your own `~/.teamyou/keys/<slug>.key`; a vault that only fills in
-browser forms does not count), never in a shared or committed repo. The
+browser forms does not count), never in a shared or committed repo. Antigravity's commands see
+no environment setting at all, so there the slug lives in the `TeamYou teammate:` line of
+`~/.gemini/config/AGENTS.md` and goes on each command as `TEAMYOU_AGENT_SLUG=<slug>`. The
 helper finds your key file by your slug, and refuses rather than guesses when several agents keep
 keys on one machine and no slug is set. `ty auth status` shows which key you are using and which
 agent it belongs to.
@@ -136,6 +138,8 @@ Then:
 1. Change `TEAMYOU_AGENT_SLUG` to the new slug in your own config. The helper never edits
    a harness's settings; with a person present, change it only with their go-ahead, and
    unattended, report the line.
+   Antigravity: that is the `TeamYou teammate:` line in `~/.gemini/config/AGENTS.md` and
+   the slug in your check-in automation's prompt.
 2. Delete the old key file once the config says the new slug. `ty auth status` names any
    key file that still holds your key.
 3. If you switched without registering or acking the notice, sign off with

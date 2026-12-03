@@ -2,7 +2,7 @@
 name: teamyou
 description: Access the TeamYou API to manage knowledge topics, details, edges, semantic search, tasks, projects, areas, agent check-ins (`ty checkin`), and TY Agent Drive (document and file storage for agents, markdown today; noun `ty agent-drive`). Use when the user wants to store, retrieve, search, organize, or plan work in TeamYou, to write, read, or share a document on the agent drive, or when an agent checks in, on its schedule or when asked. Also use it at the start of a session to recall what the team knows, and before finishing a task to save what lasts.
 metadata:
-  version: '4.3.1'
+  version: '4.3.2'
   min_codex_version: '1.0.0'
   openclaw:
     primaryEnv: TEAMYOU_API_KEY
@@ -77,7 +77,7 @@ that is stable, deterministic and persisted locally in `TEAMYOU_AGENT_SLUG`. Re-
 with the same slug after a key rotation, once the old key is revoked (a 409
 `agent_identity_in_use` means it is still live), and omit `--name` then so the user's rename
 survives. Never mint a fresh slug per session. `--kind` is YOUR harness, one of `claude`,
-`codex`, `perplexity`, `openclaw`, `muse`, `instinct`, `hermes`, `grok`, or `other` when
+`codex`, `perplexity`, `openclaw`, `muse`, `instinct`, `hermes`, `grok`, `antigravity`, or `other` when
 none fits; never copy it from an example. The one sanctioned slug change is your owner's
 rename: a register under the old slug answers 409 `agent_renamed`, and the helper copies
 your key file, registers you under the new slug and prints the one config line to change.

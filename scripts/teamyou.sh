@@ -24,6 +24,15 @@ case "${TEAMYOU_JQ_BINARY:-}" in
     ;;
 esac
 
+# A value that can grow goes to jq on stdin or in a file (--rawfile,
+# --slurpfile), never as an argument (--arg, --argjson, --args): TYDEV-2146.
+# Windows allows 32,767 characters on one command line, and the native jq.exe
+# Git Bash runs there fails past that with "Argument list too long", where
+# Linux and macOS take several times as much. A whole API response passes that
+# easily, as do a project's notes or a batch of details. Short values (an id, a
+# name, a status, one title) stay --arg. curl gets the request body on stdin
+# for the same reason (TYDEV-1017, in api_request).
+
 BASE_URL="${TEAMYOU_API_URL:-https://www.teamyou.com/api/external/v1}"
 # Writable routine action types. `openclaw_command` and `execute_routine` were
 # retired (TYDEV-1175) and `checkin_item` added (TYDEV-1170); this array is the
@@ -81,9 +90,9 @@ RETIRED_IS_RESULT=false
 # send a raw token. SKILL_VERSION_GUID is the un-fakeable per-version anchor
 # (TYDEV-984); it is also omitted when empty (a build that did not mint one).
 SKILL_CLIENT="ty-skill"
-SKILL_VERSION="4.3.1"
+SKILL_VERSION="4.3.2"
 SKILL_VARIANT="public"
-SKILL_VERSION_GUID="vg_yIJZfY1zJXIm"
+SKILL_VERSION_GUID="vg_36aoZvYIwRfN"
 
 # Where each agent's key file lives: one file per agent, named by its slug, so
 # two agents on one machine never read each other's key. A preview build
@@ -803,8 +812,20 @@ details_add() {
     require_value "detail" "$detail"
   done
 
-  local data
-  data=$(jq -n --args '$ARGS.positional | map({detail: .})' "${details[@]}" | jq '{details: .}')
+  # A batch is up to 50 details of 5,000 characters, far past what Windows
+  # allows on one command line, so each reaches jq in a file (see the top).
+  local dir data i=0 rc=0
+  local rawfiles=()
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/ty-details.XXXXXX")
+  for detail in "${details[@]}"; do
+    printf '%s' "$detail" > "$dir/$i"
+    rawfiles+=(--rawfile "d$i" "$dir/$i")
+    i=$((i + 1))
+  done
+  data=$(jq -n --argjson n "$i" "${rawfiles[@]}" \
+    '{details: [range(0; $n) as $i | {detail: $ARGS.named["d\($i)"]}]}') || rc=$?
+  rm -rf "$dir"
+  (( rc == 0 )) || exit "$rc"
 
   api_write POST "/topics/$topic_id/details" "$data"
 }
@@ -1586,24 +1607,33 @@ projects_create() {
     esac
   done
 
-  local data
+  # Notes (up to 50,000 characters) and a long plan can each pass what Windows
+  # allows on one command line, so they reach jq in files (see the top).
+  local dir data rc=0
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/ty-project.XXXXXX")
+  printf '%s' "$notes" > "$dir/notes"
+  printf '%s' "$todos_json" > "$dir/todos"
+  printf '%s' "$refs_json" > "$dir/refs"
   data=$(jq -n \
     --arg name "$name" \
     --arg goal "$goal" \
     --arg status "$status" \
     --arg waiting "$waiting_on" \
-    --arg notes "$notes" \
+    --rawfile notes "$dir/notes" \
     --arg dueDate "$due_date" \
-    --argjson todos "$todos_json" \
-    --argjson refs "$refs_json" \
-    '{name: $name}
+    --slurpfile todos "$dir/todos" \
+    --slurpfile refs "$dir/refs" \
+    '$todos[0] as $todos | $refs[0] as $refs
+    | {name: $name}
     | if $goal != "" then . + {goal: $goal} else . end
     | if $status != "" then . + {status: $status} else . end
     | if $waiting != "" then . + {waitingOn: $waiting} else . end
     | if $notes != "" then . + {notes: $notes} else . end
     | if $dueDate != "" then . + {dueDate: $dueDate} else . end
     | if ($todos | length) > 0 then . + {todos: $todos} else . end
-    | if ($refs | length) > 0 then . + {refs: $refs} else . end')
+    | if ($refs | length) > 0 then . + {refs: $refs} else . end') || rc=$?
+  rm -rf "$dir"
+  (( rc == 0 )) || exit "$rc"
 
   if [[ -n "$from_json" ]]; then
     if [[ ! -f "$from_json" ]]; then
@@ -1711,19 +1741,21 @@ projects_update() {
     esac
   done
 
+  # Notes run up to 50,000 characters, past what Windows allows on one command
+  # line, so they reach jq on stdin, read raw (see the top).
   local data
-  data=$(jq -n \
+  data=$(printf '%s' "$notes" | jq -Rs \
     --arg name "$name" \
     --arg goal "$goal" \
     --arg status "$status" \
     --arg waiting "$waiting_on" \
-    --arg notes "$notes" \
     --arg dueDate "$due_date" \
     --arg clearGoal "$clear_goal" \
     --arg clearWaiting "$clear_waiting" \
     --arg clearNotes "$clear_notes" \
     --arg clearDueDate "$clear_due_date" \
-    '{}
+    '. as $notes
+    | {}
     | if $name != "" then . + {name: $name} else . end
     | if $goal != "" then . + {goal: $goal}
       elif $clearGoal == "true" then . + {goal: null}
@@ -3512,13 +3544,16 @@ BRIEF_TEXT_JQ='
     + ["", "Use what is relevant to this task. For anything else your person expects you to know, search TeamYou before you answer or ask: ty search \"<words>\", then other words if that misses."]
   | .[]'
 
-# The composed JSON, from each section's raw body (empty when it failed).
+# The composed JSON, from each section's raw body (empty when it failed). The
+# bodies arrive on stdin, read raw, each followed by a U+001E (see `brief`).
 BRIEF_COMPOSE_JQ='
   def parsed($s): if $s == "" then null else ($s | fromjson) end;
   # A links template names the one field to put in it: {key} for a project or task, {id} for
   # others. Fill in whichever it names, so the server can change the field without breaking this.
   def fill($template; $item): if $template == null then null else ($template | sub("\\{(?<field>[A-Za-z]+)\\}"; ($item[.field] // $item.id | tostring))) end;
-  ($me.agent.id // null) as $self
+  split("\u001e") as [$me, $neversave, $changes, $active, $waiting, $tasks, $areas, $topics, $relevant]
+  | (parsed($me)) as $me
+  | ($me.agent.id // null) as $self
   | (parsed($active)) as $a
   | (parsed($waiting)) as $w
   | (parsed($tasks)) as $t
@@ -3612,20 +3647,18 @@ brief() {
   fi
   rm -rf "$BRIEF_GATE_DIR"
 
+  # The bodies reach jq on stdin, never as arguments (TYDEV-2146): added up they
+  # soon pass the 32K characters Windows allows on one command line, and the
+  # native jq.exe Git Bash runs there then fails with "Argument list too long".
+  # Each body is JSON or empty, and JSON never holds a raw U+001E (a control
+  # character, escaped inside a string), so that byte marks where each ends.
   local composed
-  composed=$(jq -n \
-    --argjson me "$me" \
-    --arg since "$since" \
-    --arg query "$query" \
-    --arg neversave "$neversave" \
-    --arg changes "$changes" \
-    --arg active "$active" \
-    --arg waiting "$waiting" \
-    --arg tasks "$tasks" \
-    --arg areas "$areas" \
-    --arg topics "$topics" \
-    --arg relevant "$relevant" \
-    "$BRIEF_COMPOSE_JQ")
+  composed=$(printf '%s\x1e' "$me" "$neversave" "$changes" "$active" "$waiting" \
+      "$tasks" "$areas" "$topics" "$relevant" \
+    | jq -Rs \
+      --arg since "$since" \
+      --arg query "$query" \
+      "$BRIEF_COMPOSE_JQ")
 
   # How far this brief read, kept only when it saw something.
   if [[ "$save" == true && -n "$state_file" ]]; then
@@ -4595,7 +4628,7 @@ Usage: teamyou.sh ty agent <action> [arguments]
 
 Actions:
   list
-  register [--slug <slug> | --openclaw-instance-id <instance-id>] [--kind claude|codex|perplexity|openclaw|muse|instinct|hermes|grok|chatgpt|other] [--name <display name>] [--model <model>]
+  register [--slug <slug> | --openclaw-instance-id <instance-id>] [--kind claude|codex|perplexity|openclaw|muse|instinct|hermes|grok|chatgpt|antigravity|other] [--name <display name>] [--model <model>]
   whoami
   ack-rename
   ack <token>
