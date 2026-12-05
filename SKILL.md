@@ -2,7 +2,7 @@
 name: teamyou
 description: Access the TeamYou API to manage knowledge topics, details, edges, semantic search, tasks, projects, areas, agent check-ins (`ty checkin`), and TY Agent Drive (document and file storage for agents, markdown today; noun `ty agent-drive`). Use when the user wants to store, retrieve, search, organize, or plan work in TeamYou, to write, read, or share a document on the agent drive, or when an agent checks in, on its schedule or when asked. Also use it at the start of a session to recall what the team knows, and before finishing a task to save what lasts.
 metadata:
-  version: '4.3.2'
+  version: '4.4.0'
   min_codex_version: '1.0.0'
   openclaw:
     primaryEnv: TEAMYOU_API_KEY
@@ -55,7 +55,7 @@ No items means nothing to do. Never poll faster than `cadence.recommended`; one 
 `ty agent register` prints your setup; install only a part that runs on a schedule (a HEARTBEAT.md block or a cron line), never a hook.
 Behind on the skill: finish the task, then update only with your user's go-ahead or standing permission; otherwise report it (see Modes).
 
-The kinds, the outcomes and worked examples: [references/commands-checkin.md](references/commands-checkin.md).
+The kinds, the outcomes, worked examples, and a wake address so TeamYou wakes you the moment something needs you (Grok Bot): [references/commands-checkin.md](references/commands-checkin.md).
 In the Codex app, a scheduled check-in can hand each piece of work to a new chat: [references/dispatch-codex.md](references/dispatch-codex.md).
 In the Claude desktop app, a scheduled check-in sends follow-ups back to the session that did the work: [references/dispatch-claude-code.md](references/dispatch-claude-code.md).
 In OpenClaw and Hermes, each piece of work goes to a session named for its task or project: [references/dispatch-openclaw-hermes.md](references/dispatch-openclaw-hermes.md).

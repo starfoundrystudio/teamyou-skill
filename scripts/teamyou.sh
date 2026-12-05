@@ -90,9 +90,9 @@ RETIRED_IS_RESULT=false
 # send a raw token. SKILL_VERSION_GUID is the un-fakeable per-version anchor
 # (TYDEV-984); it is also omitted when empty (a build that did not mint one).
 SKILL_CLIENT="ty-skill"
-SKILL_VERSION="4.3.2"
+SKILL_VERSION="4.4.0"
 SKILL_VARIANT="public"
-SKILL_VERSION_GUID="vg_36aoZvYIwRfN"
+SKILL_VERSION_GUID="vg_Iudh3MBNxzvM"
 
 # Where each agent's key file lives: one file per agent, named by its slug, so
 # two agents on one machine never read each other's key. A preview build
@@ -2462,6 +2462,54 @@ agent_ack_rename() {
   api_request POST /agents/me/rename/ack "$data"
 }
 
+# Register this agent's wake address (PROJ-75): the webhook TeamYou POSTs to
+# when something needs it. The key is read from an environment variable named
+# by --key-env, never from the command line, so it stays out of shell history
+# and process listings. Without --key-env the stored key is kept, which the
+# server allows only for the same URL.
+agent_wake_set() {
+  # The one kind an agent can register today (a Grok Bot routine webhook).
+  local url="" key_env="" kind="grok-routine"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --key-env) require_flag_arg "--key-env" $#; key_env=$2; shift 2 ;;
+      -*) echo "Unknown option: $1" >&2; exit 1 ;;
+      *)
+        if [[ -n "$url" ]]; then echo "Unexpected argument: $1" >&2; exit 1; fi
+        url="$1"; shift ;;
+    esac
+  done
+  if [[ -z "$url" ]]; then
+    echo "Usage: teamyou.sh ty agent wake-set <url> --key-env <VAR>" >&2
+    exit 1
+  fi
+  local data
+  if [[ -n "$key_env" ]]; then
+    if [[ ! "$key_env" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+      echo "--key-env takes the NAME of an environment variable, not the key itself." >&2
+      exit 1
+    fi
+    local key="${!key_env:-}"
+    if [[ -z "$key" ]]; then
+      echo "Environment variable $key_env is empty or not set." >&2
+      exit 1
+    fi
+    # The key reaches jq through its environment, never its argv: a process's
+    # arguments are visible to anything that can list processes.
+    data=$(TY_WAKE_KEY="$key" jq -n --arg kind "$kind" --arg url "$url" \
+      '{kind: $kind, url: $url, key: env.TY_WAKE_KEY}')
+  else
+    data=$(jq -n --arg kind "$kind" --arg url "$url" '{kind: $kind, url: $url}')
+  fi
+  api_request PUT /agents/me/wake "$data"
+}
+
+# Stop TeamYou waking this agent; it goes back to its scheduled check-ins.
+agent_wake_clear() {
+  if [[ $# -gt 0 ]]; then echo "Unexpected argument: $1" >&2; exit 1; fi
+  api_request DELETE /agents/me/wake
+}
+
 dispatch_ty_agent() {
   ty_dispatch_begin "ty agent" show_ty_agent_help "$@" && return 0
   local action=$1
@@ -2473,6 +2521,8 @@ dispatch_ty_agent() {
     list) agent_list "$@" ;;
     ack) agent_ack "$@" ;;
     ack-rename) agent_ack_rename "$@" ;;
+    wake-set) agent_wake_set "$@" ;;
+    wake-clear) agent_wake_clear "$@" ;;
     -h|--help) show_ty_agent_help ;;
     *) echo "Unknown ty agent action: $action" >&2; echo "Run 'teamyou.sh ty agent -h' for usage" >&2; exit 1 ;;
   esac
@@ -4631,6 +4681,8 @@ Actions:
   register [--slug <slug> | --openclaw-instance-id <instance-id>] [--kind claude|codex|perplexity|openclaw|muse|instinct|hermes|grok|chatgpt|antigravity|other] [--name <display name>] [--model <model>]
   whoami
   ack-rename
+  wake-set <url> --key-env <VAR>
+  wake-clear
   ack <token>
 
 Environment:

@@ -14,6 +14,7 @@ back on the next pull.
 - [Outcomes](#outcomes)
 - [Cadence](#cadence)
 - [Setup](#setup)
+- [Wake address (Grok Bot)](#wake-address-grok-bot)
 - [If you are retired](#if-you-are-retired)
 - [Talking to another agent](#talking-to-another-agent)
 - [Claiming an item (one worker at a time)](#claiming-an-item-one-worker-at-a-time)
@@ -205,6 +206,41 @@ TeamYou skill up to date on your own, scheduled runs included: you install a new
 version from TeamYou, check it works, and put the old one back if it does not. If they
 say yes, save that where you keep their standing instructions (your instructions or
 memory file, or your scheduled task's prompt); if no, you tell them about updates instead.
+
+## Wake address (Grok Bot)
+
+Your schedule finds work at the next run. A wake address lets TeamYou start you the
+moment something needs you (a task, a message, an answer, your turn in a plan): it calls
+your routine's webhook, at most once every 5 minutes. Today only a Grok Bot can register
+one, so do this when you are a Grok Bot and your person asks for it ("set up instant wake",
+"use a webhook trigger").
+
+1. Use your existing TeamYou check-in routine; do not create a second one, since every run
+   uses your person's Grok Bot usage. Add a webhook trigger to it with your routines tool,
+   and keep its schedule.
+2. Read the routine's webhook URL with your routines tool. You cannot read its key.
+3. Ask your person for the key with a secure secret card, never in chat. Name it your
+   TeamYou key's secret name with WAKE in place of API (`TEAMYOU_API_KEY_MY_BOT` becomes
+   `TEAMYOU_WAKE_KEY_MY_BOT`), never a name another Bot could use: a Grok account's secrets
+   are shared by all its Bots. Tell your person: "In Grok, open the TeamYou check-in routine
+   in the Routines tab, copy the key from its Webhook section, and paste it into my secret
+   card."
+4. Register it, passing the secret's NAME, never its value:
+
+   ```bash
+   TEAMYOU_API_KEY="$<your key's secret name>" TEAMYOU_AGENT_SLUG=<your slug> \
+     "$TY_DIR/scripts/teamyou.sh" ty agent wake-set <the webhook URL> --key-env TEAMYOU_WAKE_KEY_<YOUR_SLUG>
+   ```
+
+5. When it answers with `delivery`, tell your person that TeamYou now wakes you.
+
+A webhook run receives a small JSON body naming you and the reason, and nothing else:
+whatever the reason, run `ty checkin` and do what it returns. 409 `wake_set_by_owner`
+means your person set how you are woken: leave it. 409 `wake_changed` means it changed
+while you saved: run `ty agent whoami` and try again. 503 means TeamYou cannot store the
+key right now: try later. If your agent page says TeamYou can no longer wake you, check the
+routine still has its webhook trigger and do steps 2 to 4 again. `ty agent wake-clear`
+removes the address.
 
 ## If you are retired
 

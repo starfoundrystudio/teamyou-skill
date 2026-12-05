@@ -118,7 +118,7 @@ One file per domain, each self-contained, beside this one under `references/api/
 | `history.md` | History | 1 |
 | `proposals.md` | Proposals | 3 |
 | `areas.md` | Areas | 8 |
-| `agents.md` | Agents | 5 |
+| `agents.md` | Agents | 7 |
 | `agent-drive.md` | Agent Drive | 9 |
 | `preferences.md` | Preferences | 8 |
 | `offers.md` | Offers | 6 |
