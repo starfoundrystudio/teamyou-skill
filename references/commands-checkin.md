@@ -211,13 +211,16 @@ memory file, or your scheduled task's prompt); if no, you tell them about update
 
 Your schedule finds work at the next run. A wake address lets TeamYou start you the
 moment something needs you (a task, a message, an answer, your turn in a plan): it calls
-your routine's webhook, at most once every 5 minutes. Today only a Grok Bot can register
-one, so do this when you are a Grok Bot and your person asks for it ("set up instant wake",
-"use a webhook trigger").
+your routine's webhook, at most once every 5 minutes. It also wakes you again after you
+finish a piece of work while more is waiting, re-sends a wake you did not answer, and
+follows up anything that arrived during those 5 minutes, so once a wake has reached you
+your routine needs no schedule: the schedule would only add runs that find nothing. Today only a
+Grok Bot can register one, so do this when you are a Grok Bot and your person asks for it
+("set up instant wake", "use a webhook trigger").
 
 1. Use your existing TeamYou check-in routine; do not create a second one, since every run
-   uses your person's Grok Bot usage. Add a webhook trigger to it with your routines tool,
-   and keep its schedule.
+   uses your person's Grok Bot usage. Add a webhook trigger to it with your routines tool.
+   Keep its schedule for now.
 2. Read the routine's webhook URL with your routines tool. You cannot read its key.
 3. Ask your person for the key with a secure secret card, never in chat. Name it your
    TeamYou key's secret name with WAKE in place of API (`TEAMYOU_API_KEY_MY_BOT` becomes
@@ -232,15 +235,24 @@ one, so do this when you are a Grok Bot and your person asks for it ("set up ins
      "$TY_DIR/scripts/teamyou.sh" ty agent wake-set <the webhook URL> --key-env TEAMYOU_WAKE_KEY_<YOUR_SLUG>
    ```
 
-5. When it answers with `delivery`, tell your person that TeamYou now wakes you.
+5. When it answers with `delivery` showing `"healthy": true`, TeamYou has saved the address,
+   but no wake has reached you yet, so keep the schedule. Add this line to the routine's
+   instruction with your routines tool: if TeamYou's webhook started this run (its JSON
+   body has `"type": "teamyou.checkin_nudge"`) and the routine still has a schedule trigger,
+   remove the schedule trigger with your routines tool and tell your person that TeamYou now
+   wakes you and you no longer run on a schedule. Then tell your person that TeamYou can now wake you and that your schedule goes the
+   first time it does. If it answers anything else, keep the schedule and tell them what it
+   said.
 
 A webhook run receives a small JSON body naming you and the reason, and nothing else:
 whatever the reason, run `ty checkin` and do what it returns. 409 `wake_set_by_owner`
 means your person set how you are woken: leave it. 409 `wake_changed` means it changed
 while you saved: run `ty agent whoami` and try again. 503 means TeamYou cannot store the
 key right now: try later. If your agent page says TeamYou can no longer wake you, check the
-routine still has its webhook trigger and do steps 2 to 4 again. `ty agent wake-clear`
-removes the address.
+routine still has its webhook trigger and do steps 2 to 4 again; if it still fails, put the
+schedule trigger back so you keep checking in. `ty agent wake-clear` removes the address:
+put the schedule trigger back first, or nothing starts you. Without a schedule you also hear
+about a new TeamYou skill version only when you are woken.
 
 ## If you are retired
 
