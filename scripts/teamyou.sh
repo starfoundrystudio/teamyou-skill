@@ -90,9 +90,9 @@ RETIRED_IS_RESULT=false
 # send a raw token. SKILL_VERSION_GUID is the un-fakeable per-version anchor
 # (TYDEV-984); it is also omitted when empty (a build that did not mint one).
 SKILL_CLIENT="ty-skill"
-SKILL_VERSION="4.5.0"
+SKILL_VERSION="4.5.1"
 SKILL_VARIANT="public"
-SKILL_VERSION_GUID="vg_fADc4kISOIkg"
+SKILL_VERSION_GUID="vg_g53pGvvoC4i2"
 
 # Where each agent's key file lives: one file per agent, named by its slug, so
 # two agents on one machine never read each other's key. A preview build
@@ -493,6 +493,45 @@ rate_limit_wait_seconds() {
   printf '%s' "$seconds"
 }
 
+# Says on stderr why curl could not reach TeamYou. curl runs with -s, which hides
+# its own error, so without this a failed call printed nothing and the agent could
+# only report that TeamYou was "unreachable" (a Codex user, 2026-12-03). The most
+# common cause is an agent sandbox with the network off: Codex's default sandbox
+# blocks network for the commands it runs, and its scheduled tasks run with no one
+# there to approve a command, so they fail every time. Stdout and the exit code
+# (curl's own) do not change, so scripts that read either see what they always did.
+explain_connection_failure() {
+  local rc=$1 host what
+  host=${BASE_URL#*://}
+  host=${host%%/*}
+  case "$rc" in
+    6) what="this computer could not look up $host" ;;
+    7) what="this computer could not connect to $host" ;;
+    28) what="the request to $host timed out" ;;
+    35 | 60) what="a secure connection to $host could not be set up" ;;
+    *) what="the request to $host failed" ;;
+  esac
+  {
+    printf 'TeamYou could not be reached: %s (curl error %s).\n' "$what" "$rc"
+    case "$rc" in
+      6 | 7 | 28)
+        printf '%s\n' \
+          "This usually means the program running this command has no internet access, not that TeamYou is down." \
+          "If you are Codex: your commands run in a sandbox with the internet off. Ask your person to approve this command when Codex asks, or to allow $host in Codex's permissions, then run it again. A Codex scheduled task cannot ask, so its TeamYou check-ins fail every time until $host is allowed." \
+          "Anywhere else: check that this computer can reach $host, then run the command again."
+        ;;
+      35 | 60)
+        printf '%s\n' \
+          "Something between this computer and TeamYou, such as a proxy or a network filter, may be interfering with the connection." \
+          "Check that this computer can reach https://$host in a browser, then run the command again."
+        ;;
+      *)
+        printf '%s\n' "Check that this computer can reach $host, then run the command again."
+        ;;
+    esac
+  } >&2
+}
+
 # Make an authenticated API request.
 #
 # This is the single transport chokepoint for the whole skill, so the UTF-8
@@ -595,8 +634,12 @@ api_request() {
     grep -qi '^idempotent-replayed:[[:space:]]*true' "$hdr_file" 2>/dev/null && replayed=true
     rm -f "$hdr_file"
   fi
-  # A failed curl ends the command with curl's own exit code, as it always has.
-  (( rc != 0 )) && exit "$rc"
+  # A failed curl ends the command with curl's own exit code, as it always has,
+  # and now says on stderr what failed and what to do about it.
+  if (( rc != 0 )); then
+    explain_connection_failure "$rc"
+    exit "$rc"
+  fi
 
   if [[ "$http_code" -ge 400 ]]; then
     # The capability-aware nag (TYDEV-975/987) is a 403 whose `code` is
