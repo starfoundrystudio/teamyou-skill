@@ -20,14 +20,16 @@ from `SKILL.md`.
 # List all topics
 teamyou.sh ty graph topics-list
 
-# Create a topic (1-3 word name, plain and reusable)
-teamyou.sh ty graph topics-create "NAME" "DESCRIPTION" [--summary "SUMMARY"]
+# Create a topic (1-3 word name, plain and reusable), filed in its area(s) in the same
+# call: --area is repeatable, since a topic may be in several (`ty areas list` first)
+teamyou.sh ty graph topics-create "NAME" "DESCRIPTION" [--summary "SUMMARY"] [--area AREA_ID]...
 
 # Get a topic with all details and its edges
 teamyou.sh ty graph topics-get TOPIC_ID
 
-# Update a topic
-teamyou.sh ty graph topics-update TOPIC_ID [--name "NAME"] [--description "DESC"] [--summary "SUMMARY"]
+# Update a topic. --area REPLACES its areas with the ones given; --no-area takes it out
+# of all. To add one more area without restating the rest, use `ty areas refs-add`.
+teamyou.sh ty graph topics-update TOPIC_ID [--name "NAME"] [--description "DESC"] [--summary "SUMMARY"] [--area AREA_ID]... [--no-area]
 
 # Delete a topic (and its details)
 teamyou.sh ty graph topics-delete TOPIC_ID
@@ -121,14 +123,14 @@ The same rule applies to `ty agent-drive search`, whose hits also carry `methods
 The field names to reach for with `jq`. A successful call has no `code` field; a failed
 call prints its error JSON (with `code`) to stderr and exits 1.
 
-| Command                                        | Shape                                                                                    |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `topics-list`                                  | `{ topics: [Topic] }`                                                                    |
-| `topics-create`, `topics-get`, `topics-update` | `{ topic: Topic }`; `topics-get` also fills `topic.details` and `topic.edges`            |
-| `details-list`, `details-add`                  | `{ details: [TopicDetail] }`                                                             |
-| `edges-list`                                   | `{ edges: [Edge] }`; `edges-create` / `edges-update` return `{ edge: Edge }`             |
-| `search-topics`, `search-details`              | `{ results: [...] }`, each with `id`, `score`, `methods`, and the topic or detail fields |
-| deletes                                        | `{ success: true }`                                                                      |
+| Command                                        | Shape                                                                                        |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `topics-list`                                  | `{ topics: [Topic] }`                                                                        |
+| `topics-create`, `topics-get`, `topics-update` | `{ topic: Topic }` with `areas` (`[{id, name}]`); `topics-get` also fills `details`, `edges` |
+| `details-list`, `details-add`                  | `{ details: [TopicDetail] }`                                                                 |
+| `edges-list`                                   | `{ edges: [Edge] }`; `edges-create` / `edges-update` return `{ edge: Edge }`                 |
+| `search-topics`, `search-details`              | `{ results: [...] }`, each with `id`, `score`, `methods`, and the topic or detail fields     |
+| deletes                                        | `{ success: true }`                                                                          |
 
 A `Topic` has `id`, `name`, `oneSentenceDescription` (the description you passed on
 create), `summary`, `createdAt`, `updatedAt`. A `TopicDetail` has `id`, `topicId`,

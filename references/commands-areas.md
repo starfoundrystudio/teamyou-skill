@@ -23,6 +23,11 @@ adding it to an area; the topic's name stays plain.
   read with `--depth full` when you want everything the nested sub-areas contribute.
 - A topic can sit in more than one area when it genuinely belongs to both. A task sits in
   at most one, and a task in a project takes the project's area (see below).
+- **File in the same call when you create.** `ty graph topics-create --area`,
+  `ty projects create --area` and `ty tasks create --area` file the new item with no
+  separate `refs-add`. `refs-add` is for filing what already exists, and for adding a
+  topic to one more area without restating the others (`topics-update --area` replaces
+  them all).
 - Every member and sub-area a read returns carries `display`, its human name; read that
   rather than reaching into `target`. A dangling member resolves as
   `{ resolved: false, reason: "missing" }`.

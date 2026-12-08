@@ -1,10 +1,10 @@
 {
   "name": "teamyou",
   "variant": "public",
-  "version": "4.4.1",
-  "git_commit": "9951b13b48bcdeb09d424357ea3a9a5bd96b5742",
-  "released_at_utc": "2026-12-07T16:04:30Z",
-  "payload_sha256": "3191d3a9cdfeedc09e0d567e988e56a3ad428c7d185a2774a144c6b2bd3fa7cb",
+  "version": "4.5.0",
+  "git_commit": "275e857730c420fc22450dbabe035f8aae22ccd3",
+  "released_at_utc": "2026-12-08T00:15:40Z",
+  "payload_sha256": "d7075e41e5d8fce1233c7575dc541ed35e3a9d819b3ed8e26ae11fec413ba2ad",
   "min_codex_version": "1.0.0",
   "release_tag_prefix": "skill/teamyou-public/v"
 }

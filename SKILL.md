@@ -2,7 +2,7 @@
 name: teamyou
 description: Access the TeamYou API to manage knowledge topics, details, edges, semantic search, tasks, projects, areas, agent check-ins (`ty checkin`), and TY Agent Drive (document and file storage for agents, markdown today; noun `ty agent-drive`). Use when the user wants to store, retrieve, search, organize, or plan work in TeamYou, to write, read, or share a document on the agent drive, or when an agent checks in, on its schedule or when asked. Also use it at the start of a session to recall what the team knows, and before finishing a task to save what lasts.
 metadata:
-  version: '4.4.1'
+  version: '4.5.0'
   min_codex_version: '1.0.0'
   openclaw:
     primaryEnv: TEAMYOU_API_KEY
@@ -116,8 +116,8 @@ in your output.
   specific ("Tuesday gym session"). Search before creating; prefer adding details to an
   existing topic. A person's topic is their full name. Older topics may carry an `Area:`
   prefix; leave those names as they are and do not add prefixes to new ones.
-- **Filing is membership, not naming.** An area is a container. File a topic into an
-  existing area with `ty areas refs-add`; prefer existing areas, keep them few, and never create an area for a single topic. File a task with `ty tasks create --area` or `ty tasks update --area`: a task sits in one area, and a task in a project takes the project's area.
+- **Filing is membership, not naming.** An area is a container. **File what you create in the same call**: check `ty areas list`, then `--area` on `ty graph topics-create`, `ty projects create` and `ty tasks create` (and on their `update`, with `--no-area` to take it out). Prefer existing areas, keep them few, and never create an area for a single topic.
+  A topic may be in several areas (repeat `--area`; on update the list replaces them, so add one with `ty areas refs-add`). A project sits in one area, and so does a task; a task in a project takes the project's area.
   Areas nest (`refs-add --target-type area`), at most one parent each: `ty areas list` gives every area's `parentId` and `subAreaIds`, and a second parent is refused with 409 `area_has_parent`.
 - **Details are atomic facts**: one fact per detail, up to 50 per call.
 - **Edges**: one edge row carries both directions (`label` plus `--mirror-label`). Create
@@ -158,18 +158,18 @@ Long form, the entity mapping and worked workflows: [references/conventions.md](
 
 ## Nouns
 
-| Noun          | Most common                                         | Reference                                                     |
-| ------------- | --------------------------------------------------- | ------------------------------------------------------------- |
-| `graph`       | `topics-create`, `details-add`, `search-topics`     | [commands-graph.md](references/commands-graph.md)             |
-| `tasks`       | `create --area`, `start`, `list --status open`      | [commands-tasks.md](references/commands-tasks.md)             |
-| `projects`    | `create` (one call: plan + refs), `get`, `doc-push` | [commands-projects.md](references/commands-projects.md)       |
-| `areas`       | `refs-add` (file a topic), `get --depth full`       | [commands-areas.md](references/commands-areas.md)             |
-| `proposals`   | `create`, `get` (during onboarding)                 | [commands-proposals.md](references/commands-proposals.md)     |
-| `agent-drive` | `push`, `search`                                    | [commands-agent-drive.md](references/commands-agent-drive.md) |
-| `agent`       | `register`, `whoami`, `ack-rename`                  | [commands-agent.md](references/commands-agent.md)             |
-| `checkin`     | `ty checkin`, `ack ID --outcome …`                  | [commands-checkin.md](references/commands-checkin.md)         |
-| `search`      | `<query>` (every type, one list), `related`         | [commands-search.md](references/commands-search.md)           |
-| `offers`      | `list`: "TeamYou suggests…"; `accept` on their yes  | [commands-offers.md](references/commands-offers.md)           |
+| Noun          | Most common                                            | Reference                                                     |
+| ------------- | ------------------------------------------------------ | ------------------------------------------------------------- |
+| `graph`       | `topics-create --area`, `details-add`, `search-topics` | [commands-graph.md](references/commands-graph.md)             |
+| `tasks`       | `create --area`, `start`, `list --status open`         | [commands-tasks.md](references/commands-tasks.md)             |
+| `projects`    | `create` (one call: plan + refs), `get`, `doc-push`    | [commands-projects.md](references/commands-projects.md)       |
+| `areas`       | `list`, `refs-add` (one more area), `get --depth full` | [commands-areas.md](references/commands-areas.md)             |
+| `proposals`   | `create`, `get` (during onboarding)                    | [commands-proposals.md](references/commands-proposals.md)     |
+| `agent-drive` | `push`, `search`                                       | [commands-agent-drive.md](references/commands-agent-drive.md) |
+| `agent`       | `register`, `whoami`, `ack-rename`                     | [commands-agent.md](references/commands-agent.md)             |
+| `checkin`     | `ty checkin`, `ack ID --outcome …`                     | [commands-checkin.md](references/commands-checkin.md)         |
+| `search`      | `<query>` (every type, one list), `related`            | [commands-search.md](references/commands-search.md)           |
+| `offers`      | `list`: "TeamYou suggests…"; `accept` on their yes     | [commands-offers.md](references/commands-offers.md)           |
 
 
 Old pattern: the Agent Drive noun changed from `ty drive` to `ty agent-drive`; the old spelling still runs and says so on stderr, so use `ty agent-drive` everywhere.
@@ -178,11 +178,9 @@ Old pattern: the tasks noun changed from `ty todos` to `ty tasks`; the old spell
 ```bash
 # Knowledge: search, then create a plain-named topic and add atomic details
 "$TY_DIR/scripts/teamyou.sh" ty graph search-topics "italian cooking" medium
-TOPIC_ID=$("$TY_DIR/scripts/teamyou.sh" ty graph topics-create "Italian Cooking" "Recipes and techniques" | jq -r '.topic.id')
+# Filed into an existing area in the same call (membership, not a name prefix)
+TOPIC_ID=$("$TY_DIR/scripts/teamyou.sh" ty graph topics-create "Italian Cooking" "Recipes and techniques" --area AREA_ID | jq -r '.topic.id')
 "$TY_DIR/scripts/teamyou.sh" ty graph details-add "$TOPIC_ID" "Pasta al dente: firm to bite" "Use San Marzano tomatoes"
-
-# File the topic into an existing area (membership, not a name prefix)
-"$TY_DIR/scripts/teamyou.sh" ty areas refs-add AREA_ID --target-type topic --target-id "$TOPIC_ID"
 
 # Work: a task, and a project with its ordered plan and references in ONE call
 "$TY_DIR/scripts/teamyou.sh" ty tasks create "Buy groceries" --priority high --due-date "2026-02-01T00:00:00Z"

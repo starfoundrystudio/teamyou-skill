@@ -17,6 +17,10 @@ tasks, other projects, documents, urls). `projects get` is the one-call orientat
 
 ## Semantics
 
+- **A project sits in one area.** File it in the same call with `create --area AREA_ID`
+  (`ty areas list` first); `update --area` moves it, replacing any area it had, and
+  `update --no-area` takes it out. Its tasks take the project's area. Every body carries
+  `area` (`{id, name}` or null).
 - `projects get PROJ-2` returns the project, its plan, its refs, a progress rollup
   (`total`, `done`, `percent`) and `nextAction`.
 - **A project is named by its `id` or its `key`** (`PROJ-2`, unique in your account and
@@ -72,10 +76,10 @@ tasks, other projects, documents, urls). `projects get` is the one-call orientat
 
 ```bash
 teamyou.sh ty projects list [--status active|waiting|done|archived] [--limit N]
-teamyou.sh ty projects create <name> [--goal <text>] [--status active|waiting|done|archived] [--waiting-on <text>] [--notes <text>] [--due-date <YYYY-MM-DD>] [--task <title>]... [--ref <type>:<value>]... [--from-json <file>]
+teamyou.sh ty projects create <name> [--goal <text>] [--status active|waiting|done|archived] [--waiting-on <text>] [--notes <text>] [--due-date <YYYY-MM-DD>] [--area <area_id>] [--task <title>]... [--ref <type>:<value>]... [--from-json <file>]
 teamyou.sh ty projects from-template <template_key>
 teamyou.sh ty projects get <project_id>
-teamyou.sh ty projects update <project_id> [--name <text>] [--goal <text>] [--status active|waiting|done|archived] [--waiting-on <text>] [--notes <text>] [--due-date <YYYY-MM-DD>] [--no-goal] [--no-waiting-on] [--no-notes] [--no-due-date]
+teamyou.sh ty projects update <project_id> [--name <text>] [--goal <text>] [--status active|waiting|done|archived] [--waiting-on <text>] [--notes <text>] [--due-date <YYYY-MM-DD>] [--area <area_id>] [--no-goal] [--no-waiting-on] [--no-notes] [--no-due-date] [--no-area]
 teamyou.sh ty projects delete <project_id>
 teamyou.sh ty projects refs-add <project_id> --target-type topic|task|project|doc|url [--target-id <id>] [--url <url>] [--title <text>] [--after <ref_id>] [--before <ref_id>]
 teamyou.sh ty projects doc-push <project_id> <file> [--path <path>] [--title <text>] [--ref-title <text>] [--after <ref_id>] [--before <ref_id>]

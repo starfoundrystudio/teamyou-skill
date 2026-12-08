@@ -90,9 +90,9 @@ RETIRED_IS_RESULT=false
 # send a raw token. SKILL_VERSION_GUID is the un-fakeable per-version anchor
 # (TYDEV-984); it is also omitted when empty (a build that did not mint one).
 SKILL_CLIENT="ty-skill"
-SKILL_VERSION="4.4.1"
+SKILL_VERSION="4.5.0"
 SKILL_VARIANT="public"
-SKILL_VERSION_GUID="vg_ewvTXJD7Nvbu"
+SKILL_VERSION_GUID="vg_fADc4kISOIkg"
 
 # Where each agent's key file lives: one file per agent, named by its slug, so
 # two agents on one machine never read each other's key. A preview build
@@ -721,12 +721,32 @@ topics_list() {
   api_request GET /topics
 }
 
+# A server before 2.74.0 drops an unknown areaIds / areaId without a word; its
+# body has no `areas` (topic) or `area` (project) key, which is how this tells.
+# $1 the body, $2 the body key (topic|project), $3 the area key (areas|area).
+item_area_old_server_check() {
+  if ! printf '%s' "$1" | jq -e --arg item "$2" --arg key "$3" '(.[$item] | type) == "object" and (.[$item] | has($key))' >/dev/null 2>&1; then
+    printf '[TeamYou] this TeamYou server is too old to file %ss in areas; use ty areas refs-add <area_id> --target-type %s --target-id <id>\n' "$2" "$2" >&2
+  fi
+}
+
+# The --area values given, as a JSON array of strings.
+area_ids_json() {
+  if [[ $# -eq 0 ]]; then
+    printf '[]'
+  else
+    printf '%s\n' "$@" | jq -R . | jq -cs .
+  fi
+}
+
 topics_create() {
   local name="" description="" summary=""
+  local -a area_ids=()
 
   while [[ $# -gt 0 ]]; do
     case $1 in
       --summary) require_flag_arg "--summary" $#; summary=$2; shift 2 ;;
+      --area) require_flag_arg "--area" $#; area_ids+=("$2"); shift 2 ;;
       *)
         if [[ -z "$name" ]]; then
           name=$1; shift
@@ -746,10 +766,20 @@ topics_create() {
     --arg name "$name" \
     --arg desc "$description" \
     --arg summary "$summary" \
+    --argjson areas "$(area_ids_json ${area_ids[@]+"${area_ids[@]}"})" \
     '{name: $name, oneSentenceDescription: $desc}
-    | if $summary != "" then . + {summary: $summary} else . end')
+    | if $summary != "" then . + {summary: $summary} else . end
+    | if ($areas | length) > 0 then . + {areaIds: $areas} else . end')
 
-  api_write POST /topics "$data"
+  if [[ ${#area_ids[@]} -eq 0 ]]; then
+    api_write POST /topics "$data"
+    return
+  fi
+  local body
+  api_capture api_write POST /topics "$data"; body=$TY_CAPTURED
+  printf '%s\n' "$body"
+  item_area_old_server_check "$body" topic areas
+  return 0
 }
 
 topics_get() {
@@ -763,28 +793,52 @@ topics_update() {
   shift || true
   require_value "topic_id" "$topic_id"
 
-  local name="" description="" summary=""
+  local name="" description="" summary="" clear_area=""
+  local -a area_ids=()
 
   while [[ $# -gt 0 ]]; do
     case $1 in
       --name) require_flag_arg "--name" $#; name=$2; shift 2 ;;
       --description) require_flag_arg "--description" $#; description=$2; shift 2 ;;
       --summary) require_flag_arg "--summary" $#; summary=$2; shift 2 ;;
+      --area) require_flag_arg "--area" $#; area_ids+=("$2"); shift 2 ;;
+      --no-area) clear_area="true"; shift ;;
       *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
   done
+
+  if [[ ${#area_ids[@]} -gt 0 && -n "$clear_area" ]]; then
+    echo "Error: --area and --no-area cannot be combined" >&2
+    exit 1
+  fi
+
+  # --area REPLACES the topic's areas with the ones given (API 2.74.0); to add
+  # one without restating the rest, use ty areas refs-add.
+  local send_areas="false"
+  if [[ ${#area_ids[@]} -gt 0 || -n "$clear_area" ]]; then send_areas="true"; fi
 
   local data
   data=$(jq -n \
     --arg name "$name" \
     --arg desc "$description" \
     --arg summary "$summary" \
+    --arg sendAreas "$send_areas" \
+    --argjson areas "$(area_ids_json ${area_ids[@]+"${area_ids[@]}"})" \
     '{}
     | if $name != "" then . + {name: $name} else . end
     | if $desc != "" then . + {oneSentenceDescription: $desc} else . end
-    | if $summary != "" then . + {summary: $summary} else . end')
+    | if $summary != "" then . + {summary: $summary} else . end
+    | if $sendAreas == "true" then . + {areaIds: $areas} else . end')
 
-  api_request PUT "/topics/$topic_id" "$data"
+  if [[ "$send_areas" != "true" ]]; then
+    api_request PUT "/topics/$topic_id" "$data"
+    return
+  fi
+  local body
+  api_capture api_request PUT "/topics/$topic_id" "$data"; body=$TY_CAPTURED
+  printf '%s\n' "$body"
+  item_area_old_server_check "$body" topic areas
+  return 0
 }
 
 topics_delete() {
@@ -1557,13 +1611,14 @@ projects_create() {
   shift
   require_value "name" "$name"
 
-  local goal="" status="" waiting_on="" notes="" due_date="" from_json=""
+  local goal="" status="" waiting_on="" notes="" due_date="" from_json="" area_id=""
   local todos_json="[]" refs_json="[]"
   local ref_spec ref_type ref_value
 
   while [[ $# -gt 0 ]]; do
     case $1 in
       --goal) require_flag_arg "--goal" $#; goal=$2; shift 2 ;;
+      --area) require_flag_arg "--area" $#; area_id=$2; shift 2 ;;
       --status) require_flag_arg "--status" $#; status=$2; shift 2 ;;
       --waiting-on) require_flag_arg "--waiting-on" $#; waiting_on=$2; shift 2 ;;
       --notes) require_flag_arg "--notes" $#; notes=$2; shift 2 ;;
@@ -1621,11 +1676,13 @@ projects_create() {
     --arg waiting "$waiting_on" \
     --rawfile notes "$dir/notes" \
     --arg dueDate "$due_date" \
+    --arg area "$area_id" \
     --slurpfile todos "$dir/todos" \
     --slurpfile refs "$dir/refs" \
     '$todos[0] as $todos | $refs[0] as $refs
     | {name: $name}
     | if $goal != "" then . + {goal: $goal} else . end
+    | if $area != "" then . + {areaId: $area} else . end
     | if $status != "" then . + {status: $status} else . end
     | if $waiting != "" then . + {waitingOn: $waiting} else . end
     | if $notes != "" then . + {notes: $notes} else . end
@@ -1691,7 +1748,16 @@ projects_create() {
           else . end)')
   fi
 
-  api_write POST /projects "$data"
+  # Sent an area (a flag, or areaId in the file): tell an old server apart.
+  if ! printf '%s' "$data" | jq -e 'has("areaId")' >/dev/null 2>&1; then
+    api_write POST /projects "$data"
+    return
+  fi
+  local body
+  api_capture api_write POST /projects "$data"; body=$TY_CAPTURED
+  printf '%s\n' "$body"
+  item_area_old_server_check "$body" project area
+  return 0
 }
 
 projects_get() {
@@ -1724,11 +1790,14 @@ projects_update() {
 
   local name="" goal="" status="" waiting_on="" notes="" due_date=""
   local clear_goal="" clear_waiting="" clear_notes="" clear_due_date=""
+  local area_id="" clear_area=""
 
   while [[ $# -gt 0 ]]; do
     case $1 in
       --name) require_flag_arg "--name" $#; name=$2; shift 2 ;;
       --goal) require_flag_arg "--goal" $#; goal=$2; shift 2 ;;
+      --area) require_flag_arg "--area" $#; area_id=$2; shift 2 ;;
+      --no-area) clear_area="true"; shift ;;
       --status) require_flag_arg "--status" $#; status=$2; shift 2 ;;
       --waiting-on) require_flag_arg "--waiting-on" $#; waiting_on=$2; shift 2 ;;
       --notes) require_flag_arg "--notes" $#; notes=$2; shift 2 ;;
@@ -1740,6 +1809,11 @@ projects_update() {
       *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
   done
+
+  if [[ -n "$area_id" && -n "$clear_area" ]]; then
+    echo "Error: --area and --no-area cannot be combined" >&2
+    exit 1
+  fi
 
   # Notes run up to 50,000 characters, past what Windows allows on one command
   # line, so they reach jq on stdin, read raw (see the top).
@@ -1754,9 +1828,14 @@ projects_update() {
     --arg clearWaiting "$clear_waiting" \
     --arg clearNotes "$clear_notes" \
     --arg clearDueDate "$clear_due_date" \
+    --arg area "$area_id" \
+    --arg clearArea "$clear_area" \
     '. as $notes
     | {}
     | if $name != "" then . + {name: $name} else . end
+    | if $area != "" then . + {areaId: $area}
+      elif $clearArea == "true" then . + {areaId: null}
+      else . end
     | if $goal != "" then . + {goal: $goal}
       elif $clearGoal == "true" then . + {goal: null}
       else . end
@@ -1771,7 +1850,15 @@ projects_update() {
       elif $clearDueDate == "true" then . + {dueDate: null}
       else . end')
 
-  api_request PUT "/projects/$project_id" "$data"
+  if [[ -z "$area_id" && -z "$clear_area" ]]; then
+    api_request PUT "/projects/$project_id" "$data"
+    return
+  fi
+  local body
+  api_capture api_request PUT "/projects/$project_id" "$data"; body=$TY_CAPTURED
+  printf '%s\n' "$body"
+  item_area_old_server_check "$body" project area
+  return 0
 }
 
 projects_delete() {
@@ -4524,9 +4611,9 @@ Usage: teamyou.sh ty graph <action> [arguments]
 
 Topics:
   topics-list
-  topics-create <name> <description> [--summary <text>]
+  topics-create <name> <description> [--summary <text>] [--area <area_id>]...
   topics-get <topic_id>
-  topics-update <topic_id> [--name <text>] [--description <text>] [--summary <text>]
+  topics-update <topic_id> [--name <text>] [--description <text>] [--summary <text>] [--area <area_id>]... [--no-area]
   topics-delete <topic_id>
   topics-history <topic_id> [--limit N] [--cursor <cursor>]
 
@@ -4587,10 +4674,10 @@ Usage: teamyou.sh ty projects <action> [arguments]
 
 Actions:
   list [--status active|waiting|done|archived] [--limit N]
-  create <name> [--goal <text>] [--status active|waiting|done|archived] [--waiting-on <text>] [--notes <text>] [--due-date <YYYY-MM-DD>] [--task <title>]... [--ref <type>:<value>]... [--from-json <file>]
+  create <name> [--goal <text>] [--status active|waiting|done|archived] [--waiting-on <text>] [--notes <text>] [--due-date <YYYY-MM-DD>] [--area <area_id>] [--task <title>]... [--ref <type>:<value>]... [--from-json <file>]
   from-template <template_key>
   get <project_id>
-  update <project_id> [--name <text>] [--goal <text>] [--status active|waiting|done|archived] [--waiting-on <text>] [--notes <text>] [--due-date <YYYY-MM-DD>] [--no-goal] [--no-waiting-on] [--no-notes] [--no-due-date]
+  update <project_id> [--name <text>] [--goal <text>] [--status active|waiting|done|archived] [--waiting-on <text>] [--notes <text>] [--due-date <YYYY-MM-DD>] [--area <area_id>] [--no-goal] [--no-waiting-on] [--no-notes] [--no-due-date] [--no-area]
   delete <project_id>
   history <project_id> [--limit N] [--cursor <cursor>]
   comments <project_id> [--limit N] [--before <comment_id>]

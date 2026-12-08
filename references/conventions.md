@@ -46,7 +46,7 @@ When creating or renaming topics (`ty graph topics-create`, `ty graph topics-upd
 
 An area groups topics, tasks, projects, documents and links that belong to one part of
 life or work, and can nest inside another area. Filing a topic means adding it to an area
-with `ty areas refs-add`, not spelling the area into the name.
+(`--area` on create, or `ty areas refs-add` later), not spelling the area into the name.
 
 - Prefer an existing area. List them with `ty areas list` before creating one.
 - Keep areas few and broad ("Home", "Finance", "Wellness", "Travel", "Learning",
@@ -201,7 +201,8 @@ TOPIC_ID=$("$TY_DIR/scripts/teamyou.sh" ty graph topics-create "Italian Cooking"
 # 1. Find the area (prefer existing; keep them few)
 "$TY_DIR/scripts/teamyou.sh" ty areas list | jq -r '.areas[] | "\(.id)\t\(.name)"'
 
-# 2. Add the topic as a member
+# 2. File it: in the same call for a new topic, or with refs-add for one that exists
+"$TY_DIR/scripts/teamyou.sh" ty graph topics-create "NAME" "DESCRIPTION" --area AREA_ID
 "$TY_DIR/scripts/teamyou.sh" ty areas refs-add AREA_ID --target-type topic --target-id TOPIC_ID
 
 # 3. Read broad when you need everything the area (and its sub-areas) holds
