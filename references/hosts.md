@@ -21,7 +21,7 @@ from the same file and say where it goes.
 | Cursor                                     | User Rules (the paste text), or a repo's `AGENTS.md` for one project                                             | your person                         |
 | Muse                                       | `Soul.md`                                                                                                        | your person, or you when they ask   |
 | Instinct                                   | nowhere but the conversation: your person tells you once, and your daily memory keeps it                         | your person                         |
-| Claude chat, Projects and Cowork           | "Instructions for Claude", or the Project's instructions (the paste text, with your slug line)                   | your person                         |
+| Claude chat and Projects                   | "Instructions for Claude", or the Project's instructions (the paste text, with your slug line)                   | your person                         |
 | ChatGPT dot or Work chat                   | nowhere: TeamYou's teammate connector gives it to you in its server instructions                                 | TeamYou                             |
 | ChatGPT chat that is not a teammate        | custom or Project instructions (the paste text)                                                                  | your person                         |
 | Perplexity and other connector-only agents | their instructions field (the paste text)                                                                        | your person                         |

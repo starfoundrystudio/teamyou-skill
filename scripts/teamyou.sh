@@ -90,9 +90,9 @@ RETIRED_IS_RESULT=false
 # send a raw token. SKILL_VERSION_GUID is the un-fakeable per-version anchor
 # (TYDEV-984); it is also omitted when empty (a build that did not mint one).
 SKILL_CLIENT="ty-skill"
-SKILL_VERSION="4.5.1"
+SKILL_VERSION="4.6.0"
 SKILL_VARIANT="public"
-SKILL_VERSION_GUID="vg_g53pGvvoC4i2"
+SKILL_VERSION_GUID="vg_GHYqzjFGcA3e"
 
 # Where each agent's key file lives: one file per agent, named by its slug, so
 # two agents on one machine never read each other's key. A preview build

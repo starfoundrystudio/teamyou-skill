@@ -165,9 +165,15 @@ Your first check-in on an unregistered key returns a `system` item telling you t
 register; that item is the trigger for this section, and this is what to do after the
 `ty agent register` call succeeds.
 
-**If you have no onboarding project of your own, start one,** whatever the account already
-holds. Running a template again is safe: an existing project comes back with
-`"created": false` and nothing is written.
+**If you have no onboarding project of your own, start one now, without asking whether
+to,** whatever the account already holds. Running a template again is safe: an existing
+project comes back with `"created": false` and nothing is written.
+
+**How you write to your person while onboarding.** At most 60 words a reply, and 90 for
+the longest; links, the review link, a question card and code blocks don't count. At most 3
+progress notes in a turn: work quietly, and say one line before a long wait. Give a link
+instead of a list. Ask your remaining questions once, together, never one at a time. Your
+project's notes say the rest.
 
 1. Run `ty agent list`. If it lists only you, you are your person's only agent: run
    `ty projects from-template get-to-know-you`. Otherwise run

@@ -126,9 +126,9 @@ is stored.
 - `links`: a titled TeamYou page for each created area, topic and project, for when you
   show your person what was added (their project's last step says when).
 
-Its `next` holds `projects` (each project the Add created) and an `instruction`: when you
-offer next steps, make one offer with its way out, planning those projects' steps or
-exploring TeamYou first, and do not ask again in that session if they pass.
+Its `next` holds `projects` (each project the Add created) and an `instruction`: tell your
+person in one line what was added, each project linked, and end with "Ask me any time to
+look deeper, or to plan a project's next steps." Make no other offer.
 
 Adding it ticks the steps the person's review closes; read the project for the next open
 step.

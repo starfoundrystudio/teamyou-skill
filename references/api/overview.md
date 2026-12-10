@@ -89,17 +89,15 @@ Authentication follows the client: OAuth for the ones that speak it (Claude Code
 Desktop / claude.ai, Cursor, Codex, ChatGPT), and the same `Authorization: Bearer ty_<key>`
 as above for header-only clients.
 https://www.teamyou.com/mcp/install says which is which and carries the configuration for each.
-Each tool is named for one
-pillar at one permission level (`knowledge_read` / `knowledge_write`, `work_read` / `work_write`,
-`agent_drive_read` / `agent_drive_write`, and `sharing`) and takes a required
-`action` argument naming the operation to run. The one exception to the naming is `search`
-(`POST /search/all` and `POST /search/related`), which belongs to no pillar because it
-crosses every store, and needs only `read`.
-8 tools are advertised by
+Each tool is one operation,
+named noun first (`tasks_list`, `topics_get`, `agent_drive_pull`), and takes that
+operation's own arguments. A create and an update are one `_save` tool, which updates
+when given the id of the one to update and creates otherwise. `search` (`POST /search/all`)
+crosses every store and needs only `read`.
+66 tools are advertised by
 default and carry every knowledge, work and Agent Drive operation plus `search`; `?tools=extended`
-widens that to 10 with the Team pillar (`team_read` / `team_write`: agent
-identity and preferences, instructions, routines, state). A tool name identifies exactly
-one action set. The catalogue is
+widens that to 79 with the tools for working as a teammate (agent identity,
+preferences and the check-in inbox). The catalogue is
 generated from this contract, so no tool describes an operation differently from the
 reference files below.
 

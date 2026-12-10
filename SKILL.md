@@ -2,7 +2,7 @@
 name: teamyou
 description: Access the TeamYou API to manage knowledge topics, details, edges, semantic search, tasks, projects, areas, agent check-ins (`ty checkin`), and TY Agent Drive (document and file storage for agents, markdown today; noun `ty agent-drive`). Use when the user wants to store, retrieve, search, organize, or plan work in TeamYou, to write, read, or share a document on the agent drive, or when an agent checks in, on its schedule or when asked. Also use it at the start of a session to recall what the team knows, and before finishing a task to save what lasts.
 metadata:
-  version: '4.5.1'
+  version: '4.6.0'
   min_codex_version: '1.0.0'
   openclaw:
     primaryEnv: TEAMYOU_API_KEY
@@ -89,7 +89,7 @@ Slug precedence, `kind`, identity fields, `whoami`, `ack` and renames:
 "$TY_DIR/scripts/teamyou.sh" ty agent whoami
 ```
 
-Onboarding (your own onboarding project: "Get to know you" for a person's only agent, else "Bring in what you know", one per agent; start one if you have none, lead it by its notes and call its steps by their titles) and the fallback: `Onboarding your person` in [references/commands-agent.md](references/commands-agent.md).
+Onboarding (your own onboarding project: "Get to know you" for a person's only agent, else "Bring in what you know", one per agent; start one if you have none, now and without asking whether to; lead it by its notes, call its steps by their titles, and keep each reply to 60 words) and the fallback: `Onboarding your person` in [references/commands-agent.md](references/commands-agent.md).
 After it, a ramble is one proposal: [references/ramble.md](references/ramble.md).
 
 ## Modes
@@ -243,19 +243,19 @@ you use here for header-only clients.
 A read-only server is at `https://www.teamyou.com/mcp/readonly`: only the reading tools are
 offered, a sign-in there asks for `read` alone, and a key presented there can change nothing
 whatever scopes it holds.
-Each tool is named for one pillar at one permission level - `knowledge_read` /
-`knowledge_write`, `work_read` / `work_write`, `agent_drive_read` / `agent_drive_write`,
-and `sharing` - and takes a required `action` argument. Inside a pillar the actions carry
-the noun where two services share a verb (`tasks-list`, `projects-list`, `areas-list`;
-`document-visibility`, `document-grant`). The one exception to that naming is `search`
-(actions `search` and `related`, the same calls as `ty search` and `ty search related`):
-one ranked list across every type, and the items one hop from one item, needing only
-`read` - so a read-only connector gets it too. Use it before acting on a vague question
-about what the user already has. The default set is those eight: every knowledge, work and
-Agent Drive operation, plus `search`.
-`?tools=extended` on the server URL adds the Team pillar (`team_read` / `team_write`: agent
-identity and preferences, instructions, routines, state), making ten. A tool name always
-identifies one action set.
+Each tool is one operation, named noun first - `tasks_list`, `topics_get`,
+`agent_drive_pull` - and takes the same arguments as the call here. Creating and updating
+are one `_save` tool (`tasks_save`, `projects_save`): pass the id of the one to update,
+leave it out to create. Each tool says whether it only reads, and a tool that deletes is
+marked destructive, so a client can ask before the calls that matter. `search` and
+`search_related` (the same calls as `ty search` and `ty search related`) return one ranked
+list across every type, and the items one hop from one item, needing only `read` - so a
+read-only connector gets them too. Use `search` before acting on a vague question about
+what the user already has. The default set is every knowledge, work and Agent Drive
+operation, sharing and search. `?tools=extended` on the server URL adds the agent's own
+tools: identity and preferences (`agents_whoami`, `agents_register`, `preferences_get`) and
+the check-in inbox (`checkin_pull`, `checkin_get`, `checkin_ack`, ...). Routines are not on
+MCP; use `ty routines` here.
 The tool catalogue is generated from the same OpenAPI contract as the reference files
 below, so a tool never describes an operation differently from `GET /openapi.json`. Use MCP
 when your client speaks it natively; use this helper when you have a shell.
