@@ -94,10 +94,9 @@ named noun first (`tasks_list`, `topics_get`, `agent_drive_pull`), and takes tha
 operation's own arguments. A create and an update are one `_save` tool, which updates
 when given the id of the one to update and creates otherwise. `search` (`POST /search/all`)
 crosses every store and needs only `read`.
-66 tools are advertised by
-default and carry every knowledge, work and Agent Drive operation plus `search`; `?tools=extended`
-widens that to 79 with the tools for working as a teammate (agent identity,
-preferences and the check-in inbox). The catalogue is
+`/mcp` advertises 79 tools: 66 carry every knowledge,
+work and Agent Drive operation plus `search`, and the rest are for working as a teammate
+(agent identity, preferences and the check-in inbox). The catalogue is
 generated from this contract, so no tool describes an operation differently from the
 reference files below.
 
@@ -116,7 +115,7 @@ One file per domain, each self-contained, beside this one under `references/api/
 | `history.md` | History | 1 |
 | `proposals.md` | Proposals | 3 |
 | `areas.md` | Areas | 8 |
-| `agents.md` | Agents | 7 |
+| `agents.md` | Agents | 9 |
 | `agent-drive.md` | Agent Drive | 9 |
 | `preferences.md` | Preferences | 8 |
 | `offers.md` | Offers | 6 |

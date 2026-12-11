@@ -2,7 +2,7 @@
 name: teamyou
 description: Access the TeamYou API to manage knowledge topics, details, edges, semantic search, tasks, projects, areas, agent check-ins (`ty checkin`), and TY Agent Drive (document and file storage for agents, markdown today; noun `ty agent-drive`). Use when the user wants to store, retrieve, search, organize, or plan work in TeamYou, to write, read, or share a document on the agent drive, or when an agent checks in, on its schedule or when asked. Also use it at the start of a session to recall what the team knows, and before finishing a task to save what lasts.
 metadata:
-  version: '4.6.0'
+  version: '4.7.0'
   min_codex_version: '1.0.0'
   openclaw:
     primaryEnv: TEAMYOU_API_KEY
@@ -251,11 +251,10 @@ marked destructive, so a client can ask before the calls that matter. `search` a
 `search_related` (the same calls as `ty search` and `ty search related`) return one ranked
 list across every type, and the items one hop from one item, needing only `read` - so a
 read-only connector gets them too. Use `search` before acting on a vague question about
-what the user already has. The default set is every knowledge, work and Agent Drive
-operation, sharing and search. `?tools=extended` on the server URL adds the agent's own
-tools: identity and preferences (`agents_whoami`, `agents_register`, `preferences_get`) and
-the check-in inbox (`checkin_pull`, `checkin_get`, `checkin_ack`, ...). Routines are not on
-MCP; use `ty routines` here.
+what the user already has. `/mcp` lists every knowledge, work and Agent Drive operation,
+sharing and search, and the agent's own tools: identity and preferences (`agents_whoami`,
+`agents_register`, `preferences_get`) and the check-in inbox (`checkin_pull`,
+`checkin_get`, `checkin_ack`, ...). Routines are not on MCP; use `ty routines` here.
 The tool catalogue is generated from the same OpenAPI contract as the reference files
 below, so a tool never describes an operation differently from `GET /openapi.json`. Use MCP
 when your client speaks it natively; use this helper when you have a shell.

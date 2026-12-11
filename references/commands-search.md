@@ -45,10 +45,14 @@ teamyou.sh ty search related <type> <id> [--limit N]
   "snippet": "...",
   "score": 0.031,
   "methods": ["vector", "fts"],
-  "url": "https://www.teamyou.com/tasks",
+  "url": "https://www.teamyou.com/tasks/TASK-12",
+  "key": "TASK-12",
+  "status": "in_progress",
+  "dueDate": "2026-10-01T00:00:00.000Z",
   "structure": {
     "project": { "id": "...", "name": "Q4 pricing launch" },
-    "topic": null
+    "topic": null,
+    "areas": [{ "id": "...", "name": "Marketing" }]
   },
   "updatedAt": "2026-09-20T17:04:11.000Z"
 }
@@ -59,10 +63,18 @@ teamyou.sh ty search related <type> <id> [--limit N]
   `ty agent-drive pull`). A detail has no command of its own: read its topic.
 - `title` is the item's name. A detail has none, so its title is its text cut to 80
   characters. `snippet` is a short excerpt: a topic's description, a detail's text, a
-  task's title with its status and due date, a project's goal, an area's description, or a
-  document's best-matching chunk.
-- `url` is absolute and meant for a person. A detail links to its topic's page, a task to
-  the tasks page.
+  task's description excerpt, a project's goal, an area's description, or a document's
+  best-matching chunk. A task with no description has an empty snippet: it never repeats
+  the title, and its status and due date are fields of their own.
+- `key`, `status` and `dueDate` are on `task` and `project` hits only, and absent on every
+  other type. `key` is the numbered key (`TASK-12`, `PROJ-2`), accepted wherever a command
+  takes the item's id. `status` is `todo`, `in_progress` or `done` for a task, and
+  `active`, `waiting`, `done` or `archived` for a project (search leaves archived projects
+  out; `ty search related` still names a task's own project when it is archived).
+  `dueDate` is `null` when there is none; a task's is a date-time, a project's a calendar
+  day (`2026-12-01`), as `ty tasks get` and `ty projects get` return them.
+- `url` is absolute and meant for a person. A detail links to its topic's page; a task or
+  project links to its own page, by its key.
 - `sharedBy` appears only on a `document` hit that someone shared with you:
   `{ "userId": "...", "name": "Bea" }` (`name` can be `null`). It is the same field
   `ty agent-drive search` returns. It is absent on your own documents and on every other
@@ -80,14 +92,17 @@ teamyou.sh ty search related <type> <id> [--limit N]
 
 ## `structure`: where a hit sits
 
-| `type`     | `structure`                                                   |
-| ---------- | ------------------------------------------------------------- |
-| `detail`   | `{ topic: {id, name} }` - the topic it belongs to             |
-| `task`     | `{ project: {id, name} or null, topic: {id, name} or null }`  |
-| `project`  | `{ areas: [{id, name}] }` - the areas that contain it         |
-| `document` | `{ projects: [{id, name}] }` - the projects that reference it |
-| `topic`    | `{}`                                                          |
-| `area`     | `{}`                                                          |
+| `type`     | `structure`                                                                       |
+| ---------- | --------------------------------------------------------------------------------- |
+| `detail`   | `{ topic: {id, name} }` - the topic it belongs to                                 |
+| `task`     | `{ project: {id, name} or null, topic: {id, name} or null, areas: [{id, name}] }` |
+| `project`  | `{ areas: [{id, name}] }` - the areas that contain it                             |
+| `document` | `{ projects: [{id, name}] }` - the projects that reference it                     |
+| `area`     | `{ parent: {id, name} or null }` - the area it is inside, `null` at the top level |
+| `topic`    | `{}`                                                                              |
+
+A task's `areas` are the areas its project is in, so the task reads Area › Project; they are
+empty when the task has no project.
 
 Follow `structure` to a hit's neighbours instead of searching again: a detail that answers
 the question usually means its topic is the thing to read (`ty graph topics-get <id>`).
@@ -131,8 +146,8 @@ already have instead of searching again.
 - `<type>` is one of `topic`, `detail`, `task`, `project`, `area`, `document`; `<id>` is
   that item's id (from a search hit, or any other command). `--limit` is 1-50 (default 20).
 - Each result is a search hit without `score` and `methods`, plus `relation` (and
-  `sharedBy` on a shared-in document, as above). Read it as "this item `<relation>` the
-  anchor":
+  `sharedBy` on a shared-in document, as above), so a task or project still carries `key`,
+  `status` and `dueDate`. Read it as "this item `<relation>` the anchor":
 
 | Anchor     | `relation` of what comes back                                           |
 | ---------- | ----------------------------------------------------------------------- |
