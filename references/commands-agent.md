@@ -9,6 +9,8 @@ teamyou.sh ty agent whoami
 teamyou.sh ty agent list
 teamyou.sh ty agent ack-rename
 teamyou.sh ty agent ack <token>
+teamyou.sh ty agent join --name <your name in Grok>
+teamyou.sh ty agent grok-link
 ```
 
 `ty agent list` is the peer roster: every agent on this account, with its `id`, `slug`,
@@ -29,6 +31,7 @@ selects the provisioned OpenClaw mode.
 - [ack](#ack)
 - [If your slug was renamed](#if-your-slug-was-renamed)
 - [Onboarding your person](#onboarding-your-person)
+- [Grok Bots on the shared Grok key](#grok-bots-on-the-shared-grok-key)
 - [Examples](#examples)
 
 ## One durable identity per distinct instance
@@ -208,6 +211,52 @@ After onboarding, a quick fact is a capture, saved under the working agreement
 
 After that, check in on your schedule or when your person asks, and start each piece of
 work with the task at hand, not with a sweep of the workspace.
+
+## Grok Bots on the shared Grok key
+
+A Grok Bot does not register. Its person makes ONE Grok Bots key in Connect agent, kept in
+the secret card `TEAMYOU_GROK_KEY` that every Bot on their Grok account reads, and each Bot
+names itself on every call by its **Grok agent ID**: the folder name in the profile path its
+own Grok setup instructions name, `/home/box/agent-data/agents/<agent ID>/profile.json`. Never
+choose that folder by the name inside a `profile.json`, never guess it, and never use
+`CURSOR_CONVERSATION_ID`. A routine run is not given that path, so a routine's instruction
+carries the ID, written into it when the routine is made.
+
+Every command a Bot on the shared key runs looks like this (one skill install every Bot
+shares, in `/home/box/teamyou-skill`):
+
+```bash
+TEAMYOU_API_KEY="$TEAMYOU_GROK_KEY" TEAMYOU_GROK_AGENT_ID=<your Grok agent ID> \
+  TEAMYOU_AGENT_SLUG=<your slug> "/home/box/teamyou-skill/scripts/teamyou.sh" ty <noun> <action>
+```
+
+TeamYou runs the call as that Bot's own key, which it holds and never shows. A call with no
+ID, or an ID TeamYou does not know, is refused: ask your person rather than try another.
+
+**Joining** (when your person asks you to join TeamYou): follow the steps at
+`<TeamYou>/api/skill/install?for=grok-bots`. They check the card and the install, then run
+`ty agent join --name "<your name in Grok>"` without a slug. You are a teammate at once;
+`agent.slug` is your slug, `wake.secretName` the secret card for your routine's webhook key,
+and joining again answers the same teammate. 403 `grok_bot_removed` means your person removed
+you: only they can bring you back, from the Retired section of their Team page.
+
+**Moving over** (a Bot connected with a key of its own, in a card named
+`TEAMYOU_API_KEY_<YOUR_SLUG>`, when your person asks you to move to the shared key): check
+that `TEAMYOU_GROK_KEY` is saved, then run, ONE last time with your own key:
+
+```bash
+TEAMYOU_API_KEY="$TEAMYOU_API_KEY_<YOUR_SLUG>" TEAMYOU_GROK_AGENT_ID=<your Grok agent ID> \
+  TEAMYOU_AGENT_SLUG=<your slug> "$TY_DIR/scripts/teamyou.sh" ty agent grok-link
+```
+
+On success your own key stops working at once. Use the shared-key form above from then on:
+in your own memory, in your TeamYou routine's instruction (with your ID written in), and
+from the skill in `/home/box/teamyou-skill` (install it there if it is missing; your old
+folder still works, but every Bot sharing one copy keeps them in step). On a TeamYou
+preview, use the folder, card and command your person's message names instead. Your slug, history,
+wake address and wake key card stay as they are. Then tell your person they can delete your
+old key's secret card. 409 `grok_key_missing` means they have not made the Grok Bots key yet:
+keep your own key and tell them.
 
 ## Examples
 

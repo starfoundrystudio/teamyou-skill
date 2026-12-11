@@ -90,9 +90,9 @@ RETIRED_IS_RESULT=false
 # send a raw token. SKILL_VERSION_GUID is the un-fakeable per-version anchor
 # (TYDEV-984); it is also omitted when empty (a build that did not mint one).
 SKILL_CLIENT="ty-skill"
-SKILL_VERSION="4.7.0"
+SKILL_VERSION="4.8.0"
 SKILL_VARIANT="public"
-SKILL_VERSION_GUID="vg_D3rqq16GpZP2"
+SKILL_VERSION_GUID="vg_gOzy3lzOoyHl"
 
 # Where each agent's key file lives: one file per agent, named by its slug, so
 # two agents on one machine never read each other's key. A preview build
@@ -576,6 +576,12 @@ api_request() {
   # check-in items for what the caller says it can run, so an item never tells
   # an older helper to run a command it does not have.
   curl_args+=(-H "X-TeamYou-Skill-Features: tasks-start")
+  # A Grok Bot on its person's shared Grok key (PROJ-91) names itself on every
+  # call by its Grok agent ID, and TeamYou runs the call as that Bot's own key.
+  # Any other key ignores the header.
+  if [[ -n "${TEAMYOU_GROK_AGENT_ID:-}" ]]; then
+    curl_args+=(-H "X-TeamYou-Grok-Agent: $TEAMYOU_GROK_AGENT_ID")
+  fi
 
   # Hand the body to curl on STDIN, never as argv (TYDEV-1017).
   #
@@ -2634,6 +2640,53 @@ agent_wake_set() {
   api_request PUT /agents/me/wake "$data"
 }
 
+# A Grok agent ID from TEAMYOU_GROK_AGENT_ID, checked before anything is sent:
+# the folder name in the Bot's profile path, a UUID.
+require_grok_agent_id() {
+  local id="${TEAMYOU_GROK_AGENT_ID:-}"
+  if [[ -z "$id" ]]; then
+    echo "Set TEAMYOU_GROK_AGENT_ID to your Grok agent ID: the folder name in the profile path in your Grok setup instructions, /home/box/agent-data/agents/<agent ID>/profile.json." >&2
+    exit 1
+  fi
+  if [[ ! "$id" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]]; then
+    echo "TEAMYOU_GROK_AGENT_ID is not a Grok agent ID (a UUID such as 1b2c3d4e-0000-4000-8000-123456789abc): take it from the profile path in your Grok setup instructions." >&2
+    exit 1
+  fi
+}
+
+# Join your person's team as a Grok Bot (PROJ-91), with their shared Grok
+# key as TEAMYOU_API_KEY and your Grok agent ID as TEAMYOU_GROK_AGENT_ID. You
+# are a teammate at once; joining again answers the same teammate.
+agent_join() {
+  local name=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --name) require_flag_arg "--name" $#; name=$2; shift 2 ;;
+      *) echo "Unexpected argument: $1" >&2; exit 1 ;;
+    esac
+  done
+  if [[ -z "$name" ]]; then
+    echo "Usage: teamyou.sh ty agent join --name <your name in Grok>" >&2
+    exit 1
+  fi
+  require_grok_agent_id
+  local data
+  data=$(jq -n --arg name "$name" '{name: $name}')
+  api_request POST /agents/grok/join "$data"
+}
+
+# Move a Grok Bot connected with a key of its own onto its person's shared
+# Grok key (PROJ-91). Run with your OWN key as TEAMYOU_API_KEY, one last time:
+# when it succeeds that key stops working, and from then on you run every
+# command with the shared key and TEAMYOU_GROK_AGENT_ID.
+agent_grok_link() {
+  if [[ $# -gt 0 ]]; then echo "Unexpected argument: $1" >&2; exit 1; fi
+  require_grok_agent_id
+  local data
+  data=$(jq -n --arg id "$TEAMYOU_GROK_AGENT_ID" '{grokAgentId: $id}')
+  api_request POST /agents/me/grok-link "$data"
+}
+
 # Stop TeamYou waking this agent; it goes back to its scheduled check-ins.
 agent_wake_clear() {
   if [[ $# -gt 0 ]]; then echo "Unexpected argument: $1" >&2; exit 1; fi
@@ -2653,6 +2706,8 @@ dispatch_ty_agent() {
     ack-rename) agent_ack_rename "$@" ;;
     wake-set) agent_wake_set "$@" ;;
     wake-clear) agent_wake_clear "$@" ;;
+    join) agent_join "$@" ;;
+    grok-link) agent_grok_link "$@" ;;
     -h|--help) show_ty_agent_help ;;
     *) echo "Unknown ty agent action: $action" >&2; echo "Run 'teamyou.sh ty agent -h' for usage" >&2; exit 1 ;;
   esac
@@ -3620,6 +3675,10 @@ BRIEF_STATE_DIR="$HOME/.teamyou/state"
 brief_state_file() {
   local key digest
   key=$(get_api_key 2>/dev/null) || return 1
+  # Grok Bots share one key on one computer: each keeps its own watermark.
+  if [[ -n "${TEAMYOU_GROK_AGENT_ID:-}" ]]; then
+    key="$key:grok:$TEAMYOU_GROK_AGENT_ID"
+  fi
   digest=$(printf '%s' "$key" | sha256_hex)
   [[ -n "$digest" ]] || return 1
   printf '%s/brief-%s.json' "$BRIEF_STATE_DIR" "${digest:0:16}"
@@ -4813,11 +4872,14 @@ Actions:
   ack-rename
   wake-set <url> --key-env <VAR>
   wake-clear
+  join --name <your name in Grok>
+  grok-link
   ack <token>
 
 Environment:
   TEAMYOU_AGENT_SLUG              - default --slug value (a stable, human-meaningful id)
   TEAMYOU_OPENCLAW_INSTANCE_ID    - provisioned OpenClaw reconciliation mode
+  TEAMYOU_GROK_AGENT_ID           - a Grok Bot on the shared Grok key: its Grok agent ID, sent on every call
 EOF
 }
 # GENERATED-FROM-OPENAPI:agent:end

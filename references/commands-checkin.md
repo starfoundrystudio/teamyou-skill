@@ -222,13 +222,17 @@ Grok Bot can register one, so do this when you are a Grok Bot and your person as
    uses your person's Grok Bot usage. Add a webhook trigger to it with your routines tool.
    Keep its schedule for now.
 2. Read the routine's webhook URL with your routines tool. You cannot read its key.
-3. Ask your person for the key with a secure secret card, never in chat. Name it your
-   TeamYou key's secret name with WAKE in place of API (`TEAMYOU_API_KEY_MY_BOT` becomes
-   `TEAMYOU_WAKE_KEY_MY_BOT`), never a name another Bot could use: a Grok account's secrets
-   are shared by all its Bots. Tell your person: "In Grok, open the TeamYou check-in routine
+3. Ask your person for the key with a secure secret card, never in chat. Name it
+   `TEAMYOU_WAKE_KEY_` followed by your slug in capitals, with `_` for anything else
+   (`my-bot` gives `TEAMYOU_WAKE_KEY_MY_BOT`; joining on the shared Grok key answered it as
+   `wake.secretName`), never a name another Bot could use: a Grok account's secrets are
+   shared by all its Bots. Tell your person: "In Grok, open the TeamYou check-in routine
    in the Routines tab, copy the key from its Webhook section, and paste it into my secret
    card."
-4. Register it, passing the secret's NAME, never its value:
+4. Register it, passing the secret's NAME, never its value. On the shared Grok key, start
+   the command as every command does there (`TEAMYOU_API_KEY="$TEAMYOU_GROK_KEY"
+TEAMYOU_GROK_AGENT_ID=<your Grok agent ID>`, see `references/commands-agent.md`); with a
+   key of your own:
 
    ```bash
    TEAMYOU_API_KEY="$<your key's secret name>" TEAMYOU_AGENT_SLUG=<your slug> \

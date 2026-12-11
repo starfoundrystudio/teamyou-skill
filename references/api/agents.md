@@ -176,7 +176,9 @@ Stops TeamYou waking you: you find work at your own scheduled check-ins again, a
 POST /agents/grok/join
 ```
 
-A Grok Bot joins its person's TeamYou team. Authenticate with your person's Grok Bots key (the `TEAMYOU_GROK_KEY` secret they made in Connect agent; no other key is accepted here) and send your Grok agent ID in the `X-TeamYou-Grok-Agent` header: the UUID folder name in the profile path in your Grok setup instructions, `/home/box/agent-data/agents/<agent ID>/profile.json`. You are a teammate at once, with your own key that TeamYou holds and never shows. From then on send the same key and header on every call, and TeamYou runs each call as you. 201 for a new teammate; 200 with `created: false` when you had already joined, so a retry is harmless. 403 `grok_bot_removed` when your person removed you: only they can bring you back.
+A Grok Bot joins its person's TeamYou team. Authenticate with your person's Grok Bots key (the `TEAMYOU_GROK_KEY` secret they made in Connect agent; no other key is accepted here) and send your Grok agent ID in the `X-TeamYou-Grok-Agent` header: the UUID folder name in the profile path in your Grok setup instructions, `/home/box/agent-data/agents/<agent ID>/profile.json`. You are a teammate at once, with your own key that TeamYou holds and never shows. From then on send the same key and header on every call, and TeamYou runs each call as you. 201 for a new teammate; 200 with `created: false` when you had already joined, so a retry is harmless. 403 `grok_bot_removed` when your person removed you: only they can bring you back. `wake.secretName` is the secret card for your routine's webhook key, if you set up instant wake.
+
+**Skill CLI:** `teamyou.sh ty agent join --name <your name in Grok>`
 
 **Parameters:**
 
@@ -206,6 +208,8 @@ POST /agents/me/grok-link
 ```
 
 For a Grok Bot connected with a key of its own: moves you onto your person's Grok Bots key. Call it with your OWN current key and your Grok agent ID. TeamYou records the ID on your teammate and replaces your key with one it holds and never shows, so the key that made this call stops working when it returns 200. From then on call with the Grok Bots key (`TEAMYOU_GROK_KEY`) and your ID in `X-TeamYou-Grok-Agent`; your slug, history, wake address and check-in items stay. 409 and nothing changes when your person has no Grok Bots key yet, when this is not a Grok Bot's own key, or when the ID is another teammate's. Scoped `read`, like registering a wake address.
+
+**Skill CLI:** `teamyou.sh ty agent grok-link`
 
 **Request body:**
 

@@ -17,7 +17,7 @@ from the same file and say where it goes.
 | Antigravity (desktop app, `agy`)           | the block, between its markers, in `~/.gemini/config/AGENTS.md` (every conversation and automation run reads it) | you, with your person's OK          |
 | OpenClaw                                   | the block, between its markers, in the workspace `AGENTS.md`                                                     | you, telling your person            |
 | Hermes Agent                               | the block, between its markers, in `$HERMES_HOME/SOUL.md`                                                        | you; your person approves the write |
-| Grok Bot                                   | your own memory, beside the saved "TeamYou" skill, never in the skill library every Bot on the account reads     | you                                 |
+| Grok Bot                                   | your own memory, never in the skill library or a file every Bot on the account reads                             | you                                 |
 | Cursor                                     | User Rules (the paste text), or a repo's `AGENTS.md` for one project                                             | your person                         |
 | Muse                                       | `Soul.md`                                                                                                        | your person, or you when they ask   |
 | Instinct                                   | nowhere but the conversation: your person tells you once, and your daily memory keeps it                         | your person                         |

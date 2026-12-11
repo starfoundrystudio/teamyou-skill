@@ -2,7 +2,7 @@
 name: teamyou
 description: Access the TeamYou API to manage knowledge topics, details, edges, semantic search, tasks, projects, areas, agent check-ins (`ty checkin`), and TY Agent Drive (document and file storage for agents, markdown today; noun `ty agent-drive`). Use when the user wants to store, retrieve, search, organize, or plan work in TeamYou, to write, read, or share a document on the agent drive, or when an agent checks in, on its schedule or when asked. Also use it at the start of a session to recall what the team knows, and before finishing a task to save what lasts.
 metadata:
-  version: '4.7.0'
+  version: '4.8.0'
   min_codex_version: '1.0.0'
   openclaw:
     primaryEnv: TEAMYOU_API_KEY
@@ -82,7 +82,8 @@ none fits; never copy it from an example. The one sanctioned slug change is your
 rename: a register under the old slug answers 409 `agent_renamed`, and the helper copies
 your key file, registers you under the new slug and prints the one config line to change.
 Slug precedence, `kind`, identity fields, `whoami`, `ack` and renames:
-[references/commands-agent.md](references/commands-agent.md).
+[references/commands-agent.md](references/commands-agent.md). A Grok Bot on the shared
+Grok key joins instead of registering: "Grok Bots on the shared Grok key" there.
 
 ```bash
 "$TY_DIR/scripts/teamyou.sh" ty agent register --slug "my-agent" --kind <your-harness> --name "My Agent"
@@ -220,7 +221,9 @@ JSON parser (`2>&1` corrupts the JSON on stdout).
   longer works. If your user gave you a new key for this account, switch to it and register
   again. Otherwise remove this account's check-in (`remove.schedule` is the exact snippet)
   and its key file (`remove.keyFile`), leave any other account's check-in alone, and tell
-  your user. Never retry with the old key.
+  your user. Never retry with the old key. A Grok Bot on the shared Grok key does what
+  `detail` says instead: it pauses, keeps the key card the other Bots use, and waits for
+  its person to bring it back.
 - `"code": "agent_renamed"` (exit **78**, `"renamed": true` on stdout; also a check-in
   `notice` with `meta.notice_type` `agent_renamed`): your owner renamed your slug. You are
   the same agent. `ty agent register` does the switch itself (copies the key file, or
