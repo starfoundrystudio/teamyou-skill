@@ -2,7 +2,7 @@
 name: teamyou
 description: Access the TeamYou API to manage knowledge topics, details, edges, semantic search, tasks, projects, areas, agent check-ins (`ty checkin`), and TY Agent Drive (document and file storage for agents, markdown today; noun `ty agent-drive`). Use when the user wants to store, retrieve, search, organize, or plan work in TeamYou, to write, read, or share a document on the agent drive, or when an agent checks in, on its schedule or when asked. Also use it at the start of a session to recall what the team knows, and before finishing a task to save what lasts.
 metadata:
-  version: '4.8.0'
+  version: '4.8.1'
   min_codex_version: '1.0.0'
   openclaw:
     primaryEnv: TEAMYOU_API_KEY
@@ -90,7 +90,7 @@ Grok key joins instead of registering: "Grok Bots on the shared Grok key" there.
 "$TY_DIR/scripts/teamyou.sh" ty agent whoami
 ```
 
-Onboarding (your own onboarding project: "Get to know you" for a person's only agent, else "Bring in what you know", one per agent; start one if you have none, now and without asking whether to; lead it by its notes, call its steps by their titles, and keep each reply to 60 words) and the fallback: `Onboarding your person` in [references/commands-agent.md](references/commands-agent.md).
+Onboarding (your own onboarding project: "Get to know you" for a person's only agent, else "Bring in what you know", one per agent; start it when TeamYou tells you to (an `onboarding` item in `ty checkin`, a `next` in a result, or your setup steps) or your person asks, then at once and without asking whether to, and never just because you find none of your own; lead it by its notes, call its steps by their titles, and keep each reply to 60 words) and the fallback: `Onboarding your person` in [references/commands-agent.md](references/commands-agent.md).
 After it, a ramble is one proposal: [references/ramble.md](references/ramble.md).
 
 ## Modes

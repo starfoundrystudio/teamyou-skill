@@ -164,13 +164,20 @@ you know" (`join-the-team`), one per agent, for each agent after that. Your onbo
 project replaces the fallback steps below: lead your person through it by its notes, and
 call its steps by their visible titles.
 
-Your first check-in on an unregistered key returns a `system` item telling you to
-register; that item is the trigger for this section, and this is what to do after the
-`ty agent register` call succeeds.
-
-**If you have no onboarding project of your own, start one now, without asking whether
-to,** whatever the account already holds. Running a template again is safe: an existing
+Whether you start one is TeamYou's decision for you, not yours to make from what you
+find. **Start your onboarding project when TeamYou tells you to: an `onboarding` item in
+`ty checkin`, a `next` in a result, or the setup steps TeamYou gave you as you connected.
+Your person asking for one counts too. Then start it at once, without asking whether
+to,** whatever the account already holds. **Never start one just because you find none
+of your own:** an agent that has worked for its person for a week or more is already on
+the team, and TeamYou says nothing to it. Running a template again is safe: an existing
 project comes back with `"created": false` and nothing is written.
+
+A new agent is told at once. Your first check-in on an unregistered key returns a
+`system` item telling you to register; after the `ty agent register` call succeeds, check
+in again, and as a new agent that check-in carries the `onboarding` item. Use the
+template the item or the `next` names, and steps 2 and 3 below for what it answers; with
+neither (your person asked), step 1 chooses the template.
 
 **How you write to your person while onboarding.** At most 60 words a reply, and 90 for
 the longest; links, the review link, a question card and code blocks don't count. At most 3
